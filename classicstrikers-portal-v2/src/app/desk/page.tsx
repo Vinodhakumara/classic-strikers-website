@@ -10,6 +10,7 @@ import {
   getAllPages,
   getBids,
   getBlocks,
+  getAuctions,
   getBoard,
   getHistory,
   getMedia,
@@ -18,7 +19,9 @@ import {
   getRegistrationCount,
   getSeries,
   getSettings,
+  getTournaments,
 } from "@/lib/data";
+import { managedTournamentId } from "@/lib/tournaments";
 
 export const metadata = {
   title: "Club desk",
@@ -48,21 +51,24 @@ async function DeskBody({
   if (!(await isDesk())) {
     return <Login configured={deskSecret() !== ""} notice={notice} />;
   }
-  const [settings, blocks, series, news, matches, players, pages, registered, history, stats, gallery, sponsors, board, bids] = await Promise.all([
-    getSettings(),
-    getBlocks(),
-    getSeries(),
-    getNews(false),
-    getMatches(),
-    getAdminPlayers(),
+  const tid = await managedTournamentId();
+  const [settings, blocks, series, news, matches, players, pages, registered, history, stats, gallery, sponsors, board, bids, auctions, tournaments] = await Promise.all([
+    getSettings(tid),
+    getBlocks(tid),
+    getSeries(tid),
+    getNews(false, tid),
+    getMatches(tid),
+    getAdminPlayers(tid),
     getAllPages(),
-    getRegistrationCount(),
+    getRegistrationCount(tid),
     tab === "history" ? getHistory() : Promise.resolve([]),
-    tab === "matches" ? getAllMatchStats() : Promise.resolve([]),
-    tab === "media" ? getMedia("gallery", true) : Promise.resolve([]),
-    tab === "media" ? getMedia("sponsor", true) : Promise.resolve([]),
-    getBoard(),
-    tab === "auction" ? getBids() : Promise.resolve([]),
+    tab === "matches" ? getAllMatchStats(tid) : Promise.resolve([]),
+    tab === "media" ? getMedia("gallery", true, tid) : Promise.resolve([]),
+    tab === "media" ? getMedia("sponsor", true, tid) : Promise.resolve([]),
+    getBoard(tid),
+    tab === "auction" ? getBids(60, tid) : Promise.resolve([]),
+    tab === "auction" ? getAuctions(tid) : Promise.resolve([]),
+    getTournaments(),
   ]);
   return (
     <DeskView
@@ -83,6 +89,9 @@ async function DeskBody({
       sponsors={sponsors}
       board={board}
       bids={bids}
+      auctions={auctions}
+      tournaments={tournaments}
+      managedId={tid}
     />
   );
 }

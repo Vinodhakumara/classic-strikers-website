@@ -8,8 +8,11 @@ import { field, forbidden, guardDesk, originOk, redirectTo } from "@/lib/http";
 import { storePhoto } from "@/lib/photo";
 import { checkEntry, updatePlayer } from "@/lib/registration";
 import { allow, clientKey } from "@/lib/rate";
+import { liveAuctionId } from "@/lib/auctions";
+import { managedTournamentId, saveTournamentSetting, tournamentOf, tournamentSetting } from "@/lib/tournaments";
+import { tournamentAction } from "@/lib/desk-tournaments";
 
-const tabs = new Set(["season", "players", "auction", "matches", "news", "pages", "media", "history", "security"]);
+const tabs = new Set(["tournaments", "season", "players", "auction", "matches", "news", "pages", "media", "history", "security"]);
 
 function back(request: Request, tab: string, notice: string) {
   const safe = tabs.has(tab) ? tab : "season";
@@ -18,12 +21,12 @@ function back(request: Request, tab: string, notice: string) {
 
 async function tally(table: "registrations" | "updates" | "matches" | "pages") {
   const query = {
-    registrations: `select count(*)::int as n from registrations`,
-    updates: `select count(*)::int as n from updates`,
-    matches: `select count(*)::int as n from matches`,
-    pages: `select count(*)::int as n from pages`,
+    registrations: `select count(*)::int as n from registrations where tournament_id = $1`,
+    updates: `select count(*)::int as n from updates where tournament_id = $1`,
+    matches: `select count(*)::int as n from matches where tournament_id = $1`,
+    pages: `select count(*)::int as n from pages where $1 <> ''`,
   }[table];
-  const rows = await sql<{ n: number | string }>(query);
+  const rows = await sql<{ n: number | string }>(query, [await managedTournamentId()]);
   return Number(rows[0]?.n ?? 0);
 }
 
@@ -36,6 +39,7 @@ export async function POST(request: Request, context: { params: Promise<{ action
   if (blocked) return blocked;
   const form = await request.formData();
   try {
+    if (action === "tournament") return await tournamentAction(request, form);
     if (action === "settings") return await saveSettings(request, form);
     if (action === "block") return await saveBlock(request, form);
     if (action === "team") return await saveTeam(request, form);
@@ -79,14 +83,11 @@ async function logout(request: Request) {
 
 async function saveSettings(request: Request, form: FormData) {
   const kind = field(form, "form");
+  const tid = await managedTournamentId();
   if (kind === "limits") return saveLimits(request, form);
   if (kind === "gates") {
     for (const key of ["registration_open", "auction_open", "roster_public", "tiebreak"]) {
-      await sql(
-        `insert into settings (key, value) values ($1, $2)
-         on conflict (key) do update set value = excluded.value`,
-        [key, form.get(key) === "on" ? "true" : "false"],
-      );
+      await saveTournamentSetting(tid, key, form.get(key) === "on" ? "true" : "false");
     }
     await logAction("Settings changed");
     return back(request, "season", "saved");
@@ -94,11 +95,7 @@ async function saveSettings(request: Request, form: FormData) {
   if (kind === "auction") {
     const price = Number(field(form, "base_price"));
     if (!Number.isInteger(price) || price < 1 || price > 100000) return back(request, "season", "price");
-    await sql(
-      `insert into settings (key, value) values ('base_price', $1)
-       on conflict (key) do update set value = excluded.value`,
-      [String(price)],
-    );
+    await saveTournamentSetting(tid, "base_price", String(price));
     await logAction("Settings changed");
     return back(request, "season", "saved");
   }
@@ -107,13 +104,12 @@ async function saveSettings(request: Request, form: FormData) {
   const tagline = field(form, "tagline");
   const season = field(form, "season_name");
   const contact = field(form, "contact_line");
-  if (club.length < 2 || club.length > 40 || tagline.length > 140 || season.length > 40 || contact.length > 200) {
+  if (club.length < 2 || club.length > 40 || tagline.length > 140 || season.length < 2 || season.length > 60 || contact.length > 200) {
     return back(request, "season", "invalid");
   }
   const pairs: [string, string][] = [
     ["club_name", club],
     ["tagline", tagline],
-    ["season_name", season],
     ["contact_line", contact],
   ];
   for (const [key, value] of pairs) {
@@ -123,6 +119,7 @@ async function saveSettings(request: Request, form: FormData) {
       [key, value],
     );
   }
+  await sql(`update tournaments set name = $1 where id = $2`, [season, tid]);
   await logAction("Settings changed");
   return back(request, "season", "saved");
 }
@@ -133,8 +130,8 @@ async function saveBlock(request: Request, form: FormData) {
   const body = field(form, "body");
   if (!oneOf(slot, BLOCK_SLOTS) || title.length > 80 || body.length > 4000) return back(request, "season", "invalid");
   const rows = await sql<{ slot: string }>(
-    `update blocks set title = $1, body = $2, updated_at = now() where slot = $3 returning slot`,
-    [title, body, slot],
+    `update blocks set title = $1, body = $2, updated_at = now() where slot = $3 and tournament_id = $4 returning slot`,
+    [title, body, slot, await managedTournamentId()],
   );
   return back(request, "season", rows.length === 0 ? "invalid" : "saved");
 }
@@ -147,7 +144,7 @@ async function saveTeam(request: Request, form: FormData) {
   if ((id !== 1 && id !== 2) || name.length < 2 || name.length > 40 || !/^[A-Z0-9]{1,8}$/.test(shortName) || note.length > 160) {
     return back(request, "season", "invalid");
   }
-  await sql(`update teams set name = $1, short_name = $2, note = $3 where id = $4`, [name, shortName, note, id]);
+  await sql(`update teams set name = $1, short_name = $2, note = $3 where id = $4 and tournament_id = $5`, [name, shortName, note, id, await managedTournamentId()]);
   await logAction("Group details edited");
   return back(request, "season", "saved");
 }
@@ -186,7 +183,7 @@ async function savePlayer(request: Request, form: FormData) {
   if (intent === "release") {
     await logAction("Returned to the pool", before.name, before.state);
     await sql(
-      `update registrations set team_id = null, auction_price = null, status = 'registered' where id = $1 and status <> 'withdrawn'`,
+      `update registrations set team_id = null, auction_price = null, auction_id = null, status = 'registered' where id = $1 and status <> 'withdrawn'`,
       [id],
     );
     return back(request, "players", "saved");
@@ -194,7 +191,7 @@ async function savePlayer(request: Request, form: FormData) {
   if (intent === "withdraw") {
     await logAction("Withdrawn", before.name, before.state);
     await sql(
-      `update registrations set status = 'withdrawn', team_id = null, auction_price = null where id = $1`,
+      `update registrations set status = 'withdrawn', team_id = null, auction_price = null, auction_id = null where id = $1`,
       [id],
     );
     return back(request, "players", "saved");
@@ -208,20 +205,20 @@ async function savePlayer(request: Request, form: FormData) {
     const team = Number(field(form, "team_id"));
     const raw = field(form, "price");
     if (team !== 1 && team !== 2) return back(request, "players", "invalid");
-    const baseRows = await sql<{ value: string }>(`select value from settings where key = 'base_price'`);
-    const base = Math.max(1, Number(baseRows[0]?.value ?? "50") || 50);
+    const playerTournament = await tournamentOf(id);
+    const base = Math.max(1, Number(await tournamentSetting(playerTournament, "base_price")) || 50);
     if (!/^\d{1,7}$/.test(raw) || Number(raw) < base) return back(request, "players", "price");
     const problem = await squadLimitProblem(team, id, Number(raw));
     if (problem) return back(request, "players", problem);
     await sql(
-      `update registrations set team_id = $1, auction_price = $2, status = 'sold' where id = $3 and status <> 'withdrawn'`,
-      [team, Number(raw), id],
+      `update registrations set team_id = $1, auction_price = $2, status = 'sold', auction_id = $4 where id = $3 and status <> 'withdrawn'`,
+      [team, Number(raw), id, await liveAuctionId(playerTournament)],
     );
     await logAction("Placed in a group", `${before.name}: group ${team}, Rs. ${raw}`, before.state);
     return back(request, "players", "saved");
   }
   if (intent !== "edit") return back(request, "players", "invalid");
-  const checked = await checkEntry(form, { exceptId: id, photoRequired: false, checkDomain: false });
+  const checked = await checkEntry(form, { tournamentId: await tournamentOf(id), exceptId: id, photoRequired: false, checkDomain: false });
   if (!checked.entry) return back(request, "players", checked.problem);
   await updatePlayer(id, checked.entry.player);
   await logAction("Edited a player", before.name);
@@ -245,9 +242,9 @@ async function saveMatch(request: Request, form: FormData) {
     if ((await tally("matches")) >= 80) return back(request, "matches", "full");
     await sql(
       `insert into matches
-        (id, label, played_on, venue, status, team1_score, team2_score, winner_team_id, summary, sort, motm_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-      [randomUUID(), parsed.label, parsed.played, parsed.venue, parsed.status, parsed.team1, parsed.team2, parsed.winner, parsed.summary, parsed.sort, parsed.motm],
+        (id, label, played_on, venue, status, team1_score, team2_score, winner_team_id, summary, sort, motm_id, tournament_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [randomUUID(), parsed.label, parsed.played, parsed.venue, parsed.status, parsed.team1, parsed.team2, parsed.winner, parsed.summary, parsed.sort, parsed.motm, await managedTournamentId()],
     );
     await logAction("Match updated");
     return back(request, "matches", "saved");
@@ -317,7 +314,7 @@ async function saveNews(request: Request, form: FormData) {
   if (title.length < 2 || title.length > 120 || body.length < 1 || body.length > 4000) return back(request, "news", "invalid");
   if (intent === "create") {
     if ((await tally("updates")) >= 200) return back(request, "news", "full");
-    await sql(`insert into updates (id, title, body, published) values ($1, $2, $3, $4)`, [randomUUID(), title, body, published]);
+    await sql(`insert into updates (id, title, body, published, tournament_id) values ($1, $2, $3, $4, $5)`, [randomUUID(), title, body, published, await managedTournamentId()]);
     await logAction("News updated");
     return back(request, "news", "saved");
   }

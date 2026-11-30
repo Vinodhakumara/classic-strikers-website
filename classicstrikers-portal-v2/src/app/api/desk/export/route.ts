@@ -1,6 +1,7 @@
 import { isDesk } from "@/lib/auth";
 import { getAdminPlayers, getSeries } from "@/lib/data";
 import { logAction } from "@/lib/audit";
+import { managedTournamentId } from "@/lib/tournaments";
 
 function cell(value: unknown): string {
   let text = value == null ? "" : String(value);
@@ -10,7 +11,8 @@ function cell(value: unknown): string {
 
 export async function GET() {
   if (!(await isDesk())) return new Response("Sign in to the club desk first.", { status: 403 });
-  const [players, series] = await Promise.all([getAdminPlayers(), getSeries()]);
+  const tid = await managedTournamentId();
+  const [players, series] = await Promise.all([getAdminPlayers(tid), getSeries(tid)]);
   const group = new Map(series.sides.map((side) => [side.id, side.name]));
   const header = [
     "Name", "Mobile", "Email", "Role", "Batting", "Batting order", "Bowling", "Area", "Status", "Group", "Price (Rs.)",

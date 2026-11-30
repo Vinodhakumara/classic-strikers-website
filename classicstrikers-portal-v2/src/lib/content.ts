@@ -59,6 +59,14 @@ export function decimal(raw: string, min: number, max: number): number | null | 
   return value >= min && value <= max ? value : undefined;
 }
 
+export function purseLeft(spent: number, maxPurse: number): number | null {
+  return maxPurse > 0 ? Math.max(0, maxPurse - spent) : null;
+}
+
+export function purseLow(spent: number, maxPurse: number): boolean {
+  return maxPurse > 0 && (maxPurse - spent) / maxPurse <= 0.1;
+}
+
 export function normalizeProfileUrl(raw: string): string {
   const value = raw.trim();
   if (value === "" || /^[a-z][a-z0-9+.-]*:/i.test(value)) return value;

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { ClubLink, Frame, Opening, PageHero } from "@/components/frame";
 import { RosterBrowser } from "@/components/roster-browser";
 import { rs } from "@/lib/content";
-import { getRoster, getSeries, getSettings } from "@/lib/data";
+import { getAuctionMarks, getRoster, getSeries, getSettings } from "@/lib/data";
 
 export const metadata = { title: "Registered players" };
 
@@ -15,7 +15,7 @@ export default function PlayersPage() {
 }
 
 async function PlayersBody() {
-  const [settings, roster, series] = await Promise.all([getSettings(), getRoster(), getSeries()]);
+  const [settings, roster, series, marks] = await Promise.all([getSettings(), getRoster(), getSeries(), getAuctionMarks()]);
   const placed = roster.filter((player) => player.status === "sold").length;
 
   return (
@@ -35,7 +35,7 @@ async function PlayersBody() {
           </div>
         ) : (
           <>
-            <RosterBrowser players={roster} groups={series.sides.map((side) => ({ id: side.id, name: side.name }))} />
+            <RosterBrowser players={roster} marks={marks} groups={series.sides.map((side) => ({ id: side.id, name: side.name }))} />
             <p className="text-sm text-muted-foreground">Mobile numbers and email addresses stay with the club desk.</p>
           </>
         )}

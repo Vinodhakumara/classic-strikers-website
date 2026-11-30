@@ -4,8 +4,11 @@ import { cache } from "react";
 import { connection } from "next/server";
 import { sql } from "@/lib/db";
 import { formatWhen, seriesSummary } from "@/lib/content";
+import { liveAuction } from "@/lib/auctions";
+import { liveTournamentId } from "@/lib/tournaments";
 
 export type Settings = {
+  tournamentId: string;
   clubName: string;
   tagline: string;
   seasonName: string;
@@ -79,6 +82,7 @@ export type PlayerStats = {
 
 export type PublicPlayer = {
   id: string;
+  tournamentId: string;
   fullName: string;
   role: string;
   batting: string;
@@ -106,6 +110,7 @@ export type AdminPlayer = PublicPlayer & {
 
 type PlayerRow = {
   id: string;
+  tournament_id: string;
   full_name: string;
   role: string;
   batting: string;
@@ -128,7 +133,7 @@ type PlayerRow = {
   is_captain: boolean;
 };
 
-const PLAYER_COLUMNS = `id, full_name, role, batting, batting_order, bowling, team_id, auction_price, status,
+const PLAYER_COLUMNS = `id, tournament_id, full_name, role, batting, batting_order, bowling, team_id, auction_price, status,
   ch_profile, ch_matches, ch_runs, ch_high_score, ch_bat_avg::float8 as ch_bat_avg,
   ch_strike_rate::float8 as ch_strike_rate, ch_wickets, ch_economy::float8 as ch_economy, ch_best_bowling,
   (select extract(epoch from updated_at)::bigint from player_photos where registration_id = registrations.id) as photo_v,
@@ -160,13 +165,38 @@ function text(rows: { key: string; value: string }[], key: string, fallback: str
   return rows.find((row) => row.key === key)?.value ?? fallback;
 }
 
-export const getSettings = cache(async (): Promise<Settings> => {
+export const getLiveTournamentId = cache(async (): Promise<string> => {
   await connection();
-  const rows = await sql<{ key: string; value: string }>(`select key, value from settings`);
+  return liveTournamentId();
+});
+
+async function scope(tournamentId?: string): Promise<string> {
+  return tournamentId ?? (await getLiveTournamentId());
+}
+
+const TOURNAMENT_KEYS = new Set([
+  "registration_open", "auction_open", "roster_public", "base_price", "max_players", "max_squad", "max_purse",
+  "registration_deadline", "auction_date", "tiebreak", "bid_timer_seconds", "live_auction", "season_name",
+]);
+
+export const getSettings = cache(async (tournamentId?: string): Promise<Settings> => {
+  await connection();
+  const id = await scope(tournamentId);
+  const [club, own, named] = await Promise.all([
+    sql<{ key: string; value: string }>(`select key, value from settings`),
+    sql<{ key: string; value: string }>(`select key, value from tournament_settings where tournament_id = $1`, [id]),
+    sql<{ name: string }>(`select name from tournaments where id = $1`, [id]),
+  ]);
+  const rows = [
+    ...own,
+    { key: "season_name", value: named[0]?.name ?? "Club tournament" },
+    ...club.filter((row) => !TOURNAMENT_KEYS.has(row.key)),
+  ];
   const registrationSwitch = flag(rows.find((row) => row.key === "registration_open")?.value, true);
   const registrationDeadline = text(rows, "registration_deadline", "");
   const closesAt = deadlineTime(registrationDeadline);
   return {
+    tournamentId: id,
     clubName: text(rows, "club_name", "Classic Strikers"),
     tagline: text(rows, "tagline", "One club. Two groups. Most wins takes the tournament."),
     seasonName: text(rows, "season_name", "Club tournament"),
@@ -206,10 +236,11 @@ export function auctionTime(value: string): number | null {
   return Number.isNaN(time) ? null : time;
 }
 
-export const getBlocks = cache(async (): Promise<BlockMap> => {
+export const getBlocks = cache(async (tournamentId?: string): Promise<BlockMap> => {
   await connection();
   const rows = await sql<{ slot: string; title: string; body: string }>(
-    `select slot, title, body from blocks order by sort`,
+    `select slot, title, body from blocks where tournament_id = $1 order by sort`,
+    [await scope(tournamentId)],
   );
   const map: BlockMap = {};
   for (const row of rows) map[row.slot] = { title: row.title, body: row.body };
@@ -220,22 +251,27 @@ export function block(map: BlockMap, slot: string, title: string, body: string):
   return map[slot] ?? { title, body };
 }
 
-export const getSeries = cache(async (): Promise<Series> => {
+export const getSeries = cache(async (tournamentId?: string): Promise<Series> => {
   await connection();
+  const tid = await scope(tournamentId);
   const teams = await sql<{ id: number; name: string; short_name: string; note: string }>(
-    `select id, name, short_name, note from teams order by id`,
+    `select id, name, short_name, note from teams where tournament_id = $1 order by id`,
+    [tid],
   );
   const winRows = await sql<{ winner_team_id: number; wins: number | string }>(
     `select winner_team_id, count(*)::int as wins
      from matches
-     where status = 'completed' and winner_team_id is not null
+     where tournament_id = $1 and status = 'completed' and winner_team_id is not null
      group by winner_team_id`,
+    [tid],
   );
   const drawRows = await sql<{ draws: number | string }>(
-    `select count(*)::int as draws from matches where status = 'completed' and winner_team_id is null`,
+    `select count(*)::int as draws from matches where tournament_id = $1 and status = 'completed' and winner_team_id is null`,
+    [tid],
   );
   const playedRows = await sql<{ played: number | string }>(
-    `select count(*)::int as played from matches where status = 'completed'`,
+    `select count(*)::int as played from matches where tournament_id = $1 and status = 'completed'`,
+    [tid],
   );
   const wins = new Map(winRows.map((row) => [Number(row.winner_team_id), Number(row.wins)]));
   const sides = [1, 2].map((id) => {
@@ -252,12 +288,13 @@ export const getSeries = cache(async (): Promise<Series> => {
   const played = Number(playedRows[0]?.played ?? 0);
   let tiebreak: Series["tiebreak"] = null;
   if (sides[0].wins === sides[1].wins) {
-    const setting = await sql<{ value: string }>(`select value from settings where key = 'tiebreak'`);
+    const setting = await sql<{ value: string }>(`select value from tournament_settings where tournament_id = $1 and key = 'tiebreak'`, [tid]);
     if (setting[0]?.value === "true") {
       const rows = await sql<{ team_id: number; points: number | string }>(
         `select r.team_id, sum(s.runs + 25 * s.wickets) as points
          from match_stats s join registrations r on r.id = s.registration_id
-         where r.team_id is not null group by r.team_id`,
+         where r.tournament_id = $1 and r.team_id is not null group by r.team_id`,
+        [tid],
       );
       const points = [1, 2].map((id) => Number(rows.find((row) => Number(row.team_id) === id)?.points ?? 0)) as [number, number];
       if (points[0] + points[1] > 0) tiebreak = { points };
@@ -336,7 +373,7 @@ function mapPage(row: {
   };
 }
 
-export const getNews = cache(async (onlyPublished: boolean): Promise<NewsItem[]> => {
+export const getNews = cache(async (onlyPublished: boolean, tournamentId?: string): Promise<NewsItem[]> => {
   await connection();
   const rows = await sql<{
     id: string;
@@ -346,8 +383,9 @@ export const getNews = cache(async (onlyPublished: boolean): Promise<NewsItem[]>
     created_at: string | Date;
   }>(
     onlyPublished
-      ? `select id, title, body, published, created_at from updates where published = true order by created_at desc`
-      : `select id, title, body, published, created_at from updates order by created_at desc`,
+      ? `select id, title, body, published, created_at from updates where tournament_id = $1 and published = true order by created_at desc`
+      : `select id, title, body, published, created_at from updates where tournament_id = $1 order by created_at desc`,
+    [await scope(tournamentId)],
   );
   return rows.map((row) => ({
     id: row.id,
@@ -358,7 +396,7 @@ export const getNews = cache(async (onlyPublished: boolean): Promise<NewsItem[]>
   }));
 });
 
-export const getMatches = cache(async (): Promise<MatchItem[]> => {
+export const getMatches = cache(async (tournamentId?: string): Promise<MatchItem[]> => {
   await connection();
   const rows = await sql<{
     id: string;
@@ -377,7 +415,9 @@ export const getMatches = cache(async (): Promise<MatchItem[]> => {
     `select m.id, m.label, m.played_on::text as played_on, m.venue, m.status, m.team1_score, m.team2_score,
             m.winner_team_id, m.summary, m.sort, m.motm_id, r.full_name as motm_name
      from matches m left join registrations r on r.id = m.motm_id and r.status <> 'withdrawn'
+     where m.tournament_id = $1
      order by m.sort, m.created_at`,
+    [await scope(tournamentId)],
   );
   return rows.map((row) => ({
     id: row.id,
@@ -395,21 +435,23 @@ export const getMatches = cache(async (): Promise<MatchItem[]> => {
   }));
 });
 
-export const getRegistrationCount = cache(async (): Promise<number> => {
+export const getRegistrationCount = cache(async (tournamentId?: string): Promise<number> => {
   await connection();
   const rows = await sql<{ n: number | string }>(
-    `select count(*)::int as n from registrations where status in ('registered', 'sold')`,
+    `select count(*)::int as n from registrations where tournament_id = $1 and status in ('registered', 'sold')`,
+    [await scope(tournamentId)],
   );
   return Number(rows[0]?.n ?? 0);
 });
 
-export const getRoster = cache(async (): Promise<PublicPlayer[]> => {
+export const getRoster = cache(async (tournamentId?: string): Promise<PublicPlayer[]> => {
   await connection();
   const rows = await sql<PlayerRow>(
     `select ${PLAYER_COLUMNS}
      from registrations
-     where status in ('registered', 'sold')
+     where tournament_id = $1 and status in ('registered', 'sold')
      order by full_name`,
+    [await scope(tournamentId)],
   );
   return rows.map(mapPublic);
 });
@@ -443,9 +485,9 @@ function mapAdmin(row: AdminRow): AdminPlayer {
   };
 }
 
-export async function getAdminPlayers(): Promise<AdminPlayer[]> {
+export async function getAdminPlayers(tournamentId?: string): Promise<AdminPlayer[]> {
   await connection();
-  const rows = await sql<AdminRow>(`${ADMIN_SELECT} order by created_at`);
+  const rows = await sql<AdminRow>(`${ADMIN_SELECT} where tournament_id = $1 order by created_at`, [await scope(tournamentId)]);
   return rows.map(mapAdmin);
 }
 
@@ -467,6 +509,7 @@ export async function getPlayerById(id: string): Promise<PublicPlayer | null> {
 function mapPublic(row: PlayerRow): PublicPlayer {
   return {
     id: row.id,
+    tournamentId: row.tournament_id,
     fullName: row.full_name,
     role: row.role,
     batting: row.batting,
@@ -553,9 +596,9 @@ function mapStat(row: StatSql): StatRow {
 const STAT_SELECT = `select s.match_id, s.registration_id, r.full_name, s.runs, s.balls, s.wickets, s.runs_conceded, s.balls_bowled
   from match_stats s join registrations r on r.id = s.registration_id`;
 
-export async function getAllMatchStats(): Promise<StatRow[]> {
+export async function getAllMatchStats(tournamentId?: string): Promise<StatRow[]> {
   await connection();
-  return (await sql<StatSql>(`${STAT_SELECT} order by r.full_name`)).map(mapStat);
+  return (await sql<StatSql>(`${STAT_SELECT} where r.tournament_id = $1 order by r.full_name`, [await scope(tournamentId)])).map(mapStat);
 }
 
 export async function getPlayerMatchStats(playerId: string): Promise<(StatRow & { matchLabel: string })[]> {
@@ -578,7 +621,7 @@ export type Leader = {
   matches: number;
 };
 
-export const getLeaders = cache(async (): Promise<Leader[]> => {
+export const getLeaders = cache(async (tournamentId?: string): Promise<Leader[]> => {
   await connection();
   const rows = await sql<{
     registration_id: string;
@@ -594,7 +637,7 @@ export const getLeaders = cache(async (): Promise<Leader[]> => {
      from match_stats group by registration_id`,
   );
   if (rows.length === 0) return [];
-  const roster = await getRoster();
+  const roster = await getRoster(tournamentId);
   const byId = new Map(roster.map((player) => [player.id, player]));
   const leaders: Leader[] = [];
   for (const row of rows) {
@@ -619,45 +662,42 @@ export function oversText(balls: number): string {
 
 export type MediaItem = { id: string; kind: "gallery" | "sponsor"; title: string; link: string; sort: number; published: boolean };
 
-export async function getMedia(kind: "gallery" | "sponsor", includeHidden = false): Promise<MediaItem[]> {
+export async function getMedia(kind: "gallery" | "sponsor", includeHidden = false, tournamentId?: string): Promise<MediaItem[]> {
   await connection();
   const rows = await sql<{ id: string; kind: "gallery" | "sponsor"; title: string; link: string; sort: number; published: boolean }>(
     `select id, kind, title, link, sort, published from media
-     where kind = $1 and ($2 or published) order by sort, created_at`,
-    [kind, includeHidden],
+     where tournament_id = $3 and kind = $1 and ($2 or published) order by sort, created_at`,
+    [kind, includeHidden, await scope(tournamentId)],
   );
   return rows.map((row) => ({ ...row, sort: Number(row.sort) }));
 }
 
 export type Board = {
+  auction: { id: string; name: string } | null;
   player: PublicPlayer | null;
   bid: number;
   timer: { remainingMs: number; totalMs: number } | null;
   timerSeconds: number;
   sides: { id: number; name: string; players: PublicPlayer[]; spent: number }[];
-  lastSold: { player: PublicPlayer; groupId: number | null; groupName: string; price: number } | null;
 };
 
-export async function getBoard(): Promise<Board> {
+export async function getBoard(tournamentId?: string): Promise<Board> {
   await connection();
-  const [settings, series, roster, recent] = await Promise.all([
-    sql<{ key: string; value: string }>(`select key, value from settings where key in ('block_player', 'block_bid', 'block_timer_end', 'bid_timer_seconds')`),
-    getSeries(),
-    getRoster(),
-    sql<{ registration_id: string; amount: number; team_id: number | null }>(
-      `select registration_id, amount, team_id from auction_bids
-       where kind = 'sold' and at > now() - interval '15 seconds' order by id desc limit 1`,
-    ),
+  const tid = await scope(tournamentId);
+  const [auction, settings, series, roster] = await Promise.all([
+    liveAuction(tid),
+    sql<{ key: string; value: string }>(`select key, value from tournament_settings where tournament_id = $1 and key = 'bid_timer_seconds'`, [tid]),
+    getSeries(tid),
+    getRoster(tid),
   ]);
-  const playerId = settings.find((row) => row.key === "block_player")?.value ?? "";
-  const bid = Number(settings.find((row) => row.key === "block_bid")?.value) || 0;
-  const timerEnd = Number(settings.find((row) => row.key === "block_timer_end")?.value) || 0;
-  const timerRaw = settings.find((row) => row.key === "bid_timer_seconds")?.value ?? "";
+  const playerId = auction?.blockPlayer ?? "";
+  const bid = auction?.blockBid ?? 0;
+  const timerEnd = auction?.timerEnd ?? 0;
+  const timerRaw = settings[0]?.value ?? "";
   const timerSeconds = timerRaw === "" ? 30 : Math.min(300, Math.max(0, Number(timerRaw) || 0));
   const player = playerId ? (roster.find((item) => item.id === playerId) ?? (await getPlayerById(playerId))) : null;
-  const sold = !player && recent[0] ? roster.find((item) => item.id === recent[0].registration_id) : undefined;
-  const groupId = recent[0]?.team_id == null ? null : Number(recent[0].team_id);
   return {
+    auction: auction ? { id: auction.id, name: auction.name } : null,
     player,
     bid,
     timer: player && timerEnd > 0 ? { remainingMs: timerEnd - Date.now(), totalMs: Math.max(timerSeconds, 1) * 1000 } : null,
@@ -666,22 +706,149 @@ export async function getBoard(): Promise<Board> {
       const players = roster.filter((item) => item.teamId === side.id && item.status === "sold");
       return { id: side.id, name: side.name, players, spent: players.reduce((sum, item) => sum + (item.auctionPrice ?? 0), 0) };
     }),
-    lastSold:
-      sold && recent[0]
-        ? {
-            player: sold,
-            groupId,
-            groupName: series.sides.find((side) => side.id === groupId)?.name ?? "",
-            price: Number(recent[0].amount),
-          }
-        : null,
+  };
+}
+
+export type TournamentSummary = { id: string; name: string; live: boolean; players: number; matches: number; createdOn: string };
+
+export async function getTournaments(): Promise<TournamentSummary[]> {
+  await connection();
+  const [live, rows] = await Promise.all([
+    liveTournamentId(),
+    sql<{ id: string; name: string; created_at: string | Date; players: number | string; matches: number | string }>(
+      `select t.id, t.name, t.created_at,
+              (select count(*) from registrations r where r.tournament_id = t.id and r.status <> 'withdrawn')::int as players,
+              (select count(*) from matches m where m.tournament_id = t.id)::int as matches
+       from tournaments t order by t.created_at`,
+    ),
+  ]);
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    live: row.id === live,
+    players: Number(row.players),
+    matches: Number(row.matches),
+    createdOn: formatWhen(row.created_at),
+  }));
+}
+
+export type AuctionSummary = { id: string; name: string; live: boolean; sold: number; spent: number; createdOn: string };
+
+export async function getAuctions(tournamentId?: string): Promise<AuctionSummary[]> {
+  await connection();
+  const tid = await scope(tournamentId);
+  const [live, rows] = await Promise.all([
+    liveAuction(tid),
+    sql<{ id: string; name: string; created_at: string | Date; sold: number | string; spent: number | string }>(
+      `select a.id, a.name, a.created_at,
+              count(r.id) filter (where r.status = 'sold')::int as sold,
+              coalesce(sum(r.auction_price) filter (where r.status = 'sold'), 0)::int as spent
+       from auctions a left join registrations r on r.auction_id = a.id
+       where a.tournament_id = $1
+       group by a.id order by a.created_at`,
+      [tid],
+    ),
+  ]);
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    live: row.id === live?.id,
+    sold: Number(row.sold),
+    spent: Number(row.spent),
+    createdOn: formatWhen(row.created_at),
+  }));
+}
+
+export type AuctionMarks = {
+  topId: string | null;
+  topAmount: number;
+  topLive: boolean;
+  liveId: string | null;
+  liveBid: number;
+};
+
+export const getAuctionMarks = cache(async (tournamentId?: string): Promise<AuctionMarks> => {
+  await connection();
+  const tid = await scope(tournamentId);
+  const auction = await liveAuction(tid);
+  const [base, top] = await Promise.all([
+    sql<{ value: string }>(`select value from tournament_settings where tournament_id = $1 and key = 'base_price'`, [tid]),
+    sql<{ id: string; auction_price: number }>(
+      `select r.id, r.auction_price from registrations r
+       where r.status = 'sold' and r.auction_price is not null
+         and r.auction_id = $1
+       order by r.auction_price desc,
+         (select max(b.id) from auction_bids b where b.registration_id = r.id and b.kind = 'sold') asc nulls last
+       limit 1`,
+      [auction?.id ?? ""],
+    ),
+  ]);
+  const basePrice = Math.max(1, Number(base[0]?.value) || 50);
+  const liveId = auction?.blockPlayer || null;
+  const liveBid = liveId ? Math.max(auction?.blockBid ?? 0, basePrice) : 0;
+  const soldTop = top[0] ? Number(top[0].auction_price) : 0;
+  const liveLeads = liveId !== null && liveBid > basePrice && liveBid > soldTop;
+  return {
+    topId: liveLeads ? liveId : (top[0]?.id ?? null),
+    topAmount: liveLeads ? liveBid : soldTop,
+    topLive: liveLeads,
+    liveId,
+    liveBid,
+  };
+});
+
+export type LiveEvent = {
+  v: string;
+  event: { id: number; kind: "sold" | "unsold"; playerId: string; name: string; photoV: number | null; price: number; groupId: number | null; groupName: string; ageSeconds: number } | null;
+};
+
+export async function getLiveEvent(): Promise<LiveEvent> {
+  const tid = await liveTournamentId();
+  const [auction, finger, last] = await Promise.all([
+    liveAuction(tid),
+    sql<{ bids: string; n: string; total: string }>(
+      `select (select coalesce(max(b.id), 0) from auction_bids b join auctions a on a.id = b.auction_id where a.tournament_id = $1)::text as bids,
+              (select count(*) from registrations where tournament_id = $1 and status = 'sold')::text as n,
+              (select coalesce(sum(auction_price), 0) from registrations where tournament_id = $1 and status = 'sold')::text as total`,
+      [tid],
+    ),
+    sql<{ id: number | string; kind: "sold" | "unsold"; amount: number; team_id: number | null; registration_id: string; age: number | string }>(
+      `select id, kind, amount, team_id, registration_id, extract(epoch from now() - at)::int as age
+       from auction_bids where kind in ('sold', 'unsold') and auction_id in (select id from auctions where tournament_id = $1)
+       order by id desc limit 1`,
+      [tid],
+    ),
+  ]);
+  const v = [tid, auction?.id ?? "", auction?.blockPlayer ?? "", auction?.blockBid ?? 0, finger[0]?.bids, finger[0]?.n, finger[0]?.total].join(":");
+  const row = last[0];
+  if (!row) return { v, event: null };
+  const [player, teams] = await Promise.all([
+    getPlayerById(row.registration_id),
+    sql<{ id: number; name: string }>(`select id, name from teams where tournament_id = $1`, [tid]),
+  ]);
+  if (!player) return { v, event: null };
+  const groupId = row.team_id == null ? null : Number(row.team_id);
+  return {
+    v,
+    event: {
+      id: Number(row.id),
+      kind: row.kind,
+      playerId: player.id,
+      name: player.fullName,
+      photoV: player.photoV,
+      price: Number(row.amount),
+      groupId,
+      groupName: teams.find((team) => Number(team.id) === groupId)?.name ?? "",
+      ageSeconds: Number(row.age),
+    },
   };
 }
 
 export type BidItem = { id: number; at: string; playerName: string; kind: string; amount: number; groupName: string };
 
-export async function getBids(limit = 60): Promise<BidItem[]> {
+export async function getBids(limit = 60, tournamentId?: string): Promise<BidItem[]> {
   await connection();
+  const auction = await liveAuction(await scope(tournamentId));
   const rows = await sql<{
     id: number | string;
     at: string | Date;
@@ -691,9 +858,11 @@ export async function getBids(limit = 60): Promise<BidItem[]> {
     group_name: string | null;
   }>(
     `select b.id, b.at, r.full_name, b.kind, b.amount, t.name as group_name
-     from auction_bids b join registrations r on r.id = b.registration_id left join teams t on t.id = b.team_id
+     from auction_bids b join registrations r on r.id = b.registration_id
+       left join teams t on t.id = b.team_id and t.tournament_id = r.tournament_id
+     where b.auction_id = $2
      order by b.id desc limit $1`,
-    [limit],
+    [limit, auction?.id ?? ""],
   );
   return rows.map((row) => ({
     id: Number(row.id),

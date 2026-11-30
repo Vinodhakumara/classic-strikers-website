@@ -5,11 +5,13 @@ import { AreaField, selectClass, TextField } from "@/components/field";
 import { Flash } from "@/components/flash";
 import { Frame } from "@/components/frame";
 import { Button } from "@/components/ui/button";
-import { AuctionTab, HistoryTab, MatchStatsPanel, MediaTab, SecurityTab } from "@/components/desk/tabs-extra";
+import { AuctionTab, TournamentsTab, HistoryTab, MatchStatsPanel, MediaTab, SecurityTab } from "@/components/desk/tabs-extra";
 import { PlayersTab, type PlayerQuery } from "@/components/desk/players-tab";
 import { BLOCK_LABELS, BLOCK_SLOTS } from "@/lib/content";
 import type {
   AdminPlayer,
+  AuctionSummary,
+  TournamentSummary,
   Board,
   BidItem,
   BlockMap,
@@ -24,6 +26,7 @@ import type {
 } from "@/lib/data";
 
 const tabs = [
+  ["tournaments", "Tournaments"],
   ["season", "Season"],
   ["players", "Players"],
   ["auction", "Auction"],
@@ -53,6 +56,9 @@ export function DeskView({
   sponsors,
   board,
   bids,
+  auctions,
+  tournaments,
+  managedId,
 }: {
   tab: string;
   notice?: string;
@@ -71,8 +77,13 @@ export function DeskView({
   sponsors: MediaItem[];
   board: Board;
   bids: BidItem[];
+  auctions: AuctionSummary[];
+  tournaments: TournamentSummary[];
+  managedId: string;
 }) {
   const current = tabs.some(([id]) => id === tab) ? tab : "season";
+  const managed = tournaments.find((item) => item.id === managedId);
+  const live = tournaments.find((item) => item.live);
   const placed = players.filter((player) => player.status === "sold").length;
 
   return (
@@ -80,7 +91,7 @@ export function DeskView({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs tracking-[0.22em] text-primary uppercase">Club desk</p>
-          <h1 className="mt-1 font-serif text-4xl">Run the series from here</h1>
+          <h1 className="mt-1 font-serif text-4xl">{managed?.name ?? "Run the series from here"}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {registered} on the list · {placed} placed · {matches.length} on the card. Changes show on the site as soon as you save.
           </p>
@@ -91,6 +102,45 @@ export function DeskView({
           </Button>
         </form>
       </div>
+      <section className="grid gap-3 border-2 border-foreground bg-card p-3 sm:grid-cols-[1fr_auto] sm:items-end" aria-label="Tournament you are managing">
+        <form action="/api/desk/tournament" method="post" className="flex flex-wrap items-end gap-2">
+          <input type="hidden" name="intent" value="manage" />
+          <input type="hidden" name="tab" value={current === "tournaments" ? "season" : current} />
+          <label className="grid gap-1 text-xs tracking-[0.14em] uppercase">
+            You are managing
+            <select name="tournament_id" defaultValue={managedId} className={`${selectClass} w-64 normal-case tracking-normal`}>
+              {tournaments.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                  {item.live ? " (live)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button type="submit" variant="outline" className="h-12 bg-card md:h-10">
+            Switch
+          </Button>
+        </form>
+        <p className="text-sm">
+          {managed?.live ? (
+            <span className="inline-flex items-center bg-[#c0392b] px-2.5 py-1 font-display text-xs tracking-[0.16em] text-white uppercase">Live on the website</span>
+          ) : (
+            <span>
+              The website is showing <strong>{live?.name ?? "another tournament"}</strong>.
+            </span>
+          )}
+        </p>
+        {!managed?.live ? (
+          <form action="/api/desk/tournament" method="post" className="flex flex-wrap items-center gap-3 border-t border-foreground/15 pt-3 sm:col-span-2">
+            <input type="hidden" name="intent" value="live" />
+            <input type="hidden" name="tournament_id" value={managedId} />
+            <p className="text-sm">Players, auction, matches and news you change here are not on the website until you make this tournament live.</p>
+            <Button type="submit" className="h-11">
+              Make this tournament live
+            </Button>
+          </form>
+        ) : null}
+      </section>
       <Flash code={notice} />
       <nav className="-mx-4 flex gap-1 overflow-x-auto border-b border-foreground/15 px-4 sm:mx-0 sm:px-0" aria-label="Desk">
         {tabs.map(([id, label]) => (
@@ -108,6 +158,7 @@ export function DeskView({
           </Link>
         ))}
       </nav>
+      {current === "tournaments" ? <TournamentsTab tournaments={tournaments} managedId={managedId} /> : null}
       {current === "season" ? <Season settings={settings} blocks={blocks} series={series} /> : null}
       {current === "players" ? <PlayersTab players={players} series={series} basePrice={settings.basePrice} query={query} /> : null}
       {current === "auction" ? (
@@ -117,7 +168,7 @@ export function DeskView({
         </>
       ) : null}
       {current === "auction" ? (
-        <AuctionTab board={board} pool={players.filter((player) => player.status === "registered")} series={series} basePrice={settings.basePrice} bids={bids} settings={settings} />
+        <AuctionTab board={board} pool={players.filter((player) => player.status === "registered")} series={series} basePrice={settings.basePrice} bids={bids} settings={settings} auctions={auctions} />
       ) : null}
       {current === "matches" ? <Matches matches={matches} series={series} players={players} stats={stats} /> : null}
       {current === "news" ? <News news={news} /> : null}
@@ -188,7 +239,7 @@ function Season({ settings, blocks, series }: { settings: Settings; blocks: Bloc
           <input type="hidden" name="form" value="identity" />
           <TextField id="club-name" label="Club name" name="club_name" defaultValue={settings.clubName} required maxLength={40} />
           <TextField id="tagline" label="Line under the name" name="tagline" defaultValue={settings.tagline} maxLength={140} />
-          <TextField id="season" label="Season name" name="season_name" defaultValue={settings.seasonName} maxLength={40} />
+          <TextField id="season" label="Tournament name" name="season_name" defaultValue={settings.seasonName} maxLength={60} />
           <TextField id="contact" label="Contact line" name="contact_line" defaultValue={settings.contactLine} maxLength={200} />
           <Button type="submit" className="h-10 w-fit">
             Save wording

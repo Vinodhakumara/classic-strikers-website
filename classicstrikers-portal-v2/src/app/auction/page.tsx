@@ -3,7 +3,9 @@ import { Frame, Opening, PageHero } from "@/components/frame";
 import { PlayerTile, tileGrid } from "@/components/player-card";
 import { Prose } from "@/components/prose";
 import { rs } from "@/lib/content";
-import { block, getBlocks, getRegistrationCount, getRoster, getSeries, getSettings } from "@/lib/data";
+import { LowPurse } from "@/components/low-purse";
+import { purseLow } from "@/lib/content";
+import { block, getAuctionMarks, getAuctions, getBlocks, getRegistrationCount, getRoster, getSeries, getSettings } from "@/lib/data";
 
 export const metadata = { title: "Auction" };
 
@@ -16,25 +18,27 @@ export default function AuctionPage() {
 }
 
 async function AuctionBody() {
-  const [settings, blocks, series, roster, registered] = await Promise.all([
+  const [settings, blocks, series, roster, registered, marks, auctions] = await Promise.all([
     getSettings(),
     getBlocks(),
     getSeries(),
     getRoster(),
     getRegistrationCount(),
+    getAuctionMarks(),
+    getAuctions(),
   ]);
+  const liveAuction = auctions.find((item) => item.live);
   const note = block(blocks, "auction_note", "The auction", "");
   const showNames = settings.rosterPublic;
   const placed = roster.filter((player) => player.status === "sold");
   const pool = roster.filter((player) => player.status === "registered");
-  const topPrice = placed.reduce((best, player) => Math.max(best, player.auctionPrice ?? 0), 0);
 
   return (
     <>
       <PageHero
         eyebrow={settings.seasonName}
         title="Auction"
-        lede={`Every player's base price is ${rs(settings.basePrice)}. ${settings.auctionOpen ? "The auction is open." : "The auction opens after registration."}`}
+        lede={`Every player's base price is ${rs(settings.basePrice)}. ${liveAuction ? `Live now: ${liveAuction.name}. ` : ""}${settings.auctionOpen ? "The auction is open." : "The auction opens after registration."}`}
       />
       <Frame className="grid gap-10 py-10">
         <div className="grid items-start gap-6 md:grid-cols-[2fr_1fr]">
@@ -53,13 +57,34 @@ async function AuctionBody() {
           </dl>
         </div>
 
+        {auctions.length > 1 ? (
+          <section className="grid gap-3" aria-label="All auctions">
+            <h2 className="font-display text-xl tracking-[0.14em] uppercase">Auctions</h2>
+            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {auctions.map((item) => (
+                <li key={item.id} className={`border-2 bg-card p-3 ${item.live ? "border-[#c0392b]" : "border-foreground/20"}`}>
+                  <p className="flex items-center justify-between gap-2 font-serif text-lg">
+                    {item.name}
+                    {item.live ? <span className="bg-[#c0392b] px-2 py-0.5 font-display text-xs tracking-[0.16em] text-white uppercase">Live</span> : null}
+                  </p>
+                  <p className="text-sm text-muted-foreground tabular-nums">
+                    {item.sold} sold · {rs(item.spent)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         <div className="grid gap-6">
           {series.sides.map((side) => {
             const squad = placed.filter((player) => player.teamId === side.id);
+            const spent = squad.reduce((sum, player) => sum + (player.auctionPrice ?? 0), 0);
             return (
               <section key={side.id} className="border border-foreground bg-card">
-                <header className="flex items-center justify-between bg-primary px-4 py-3 text-primary-foreground">
+                <header className="flex flex-wrap items-center justify-between gap-2 bg-primary px-4 py-3 text-primary-foreground">
                   <h2 className="font-display text-xl tracking-[0.14em] uppercase">{side.name}</h2>
+                  {purseLow(spent, settings.maxPurse) ? <LowPurse left={Math.max(0, settings.maxPurse - spent)} /> : null}
                   <span className="text-sm tabular-nums">
                     {squad.length}
                     {settings.maxSquad > 0 ? ` of ${settings.maxSquad}` : ""} placed · {rs(squad.reduce((sum, player) => sum + (player.auctionPrice ?? 0), 0))}
@@ -70,7 +95,7 @@ async function AuctionBody() {
                   {showNames && squad.length > 0 ? (
                     <div className={tileGrid}>
                       {squad.map((player) => (
-                        <PlayerTile key={player.id} player={player} top={topPrice > 0 && player.auctionPrice === topPrice} />
+                        <PlayerTile key={player.id} player={player} marks={marks} />
                       ))}
                     </div>
                   ) : (
@@ -99,7 +124,7 @@ async function AuctionBody() {
             ) : (
               <div className={tileGrid}>
                 {pool.map((player) => (
-                  <PlayerTile key={player.id} player={player} />
+                  <PlayerTile key={player.id} player={player} marks={marks} />
                 ))}
               </div>
             )}

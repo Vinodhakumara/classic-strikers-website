@@ -21,8 +21,10 @@ export default function PlayerPage({ params }: { params: Promise<{ id: string }>
 async function PlayerBody({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!idOk(id)) notFound();
-  const [settings, player, series] = await Promise.all([getSettings(), getPlayerById(id), getSeries()]);
-  if (!player || !settings.rosterPublic) notFound();
+  const player = await getPlayerById(id);
+  if (!player) notFound();
+  const [settings, series] = await Promise.all([getSettings(player.tournamentId), getSeries(player.tournamentId)]);
+  if (!settings.rosterPublic) notFound();
   const rows = await getPlayerMatchStats(id);
   const group = series.sides.find((side) => side.id === player.teamId)?.name;
   const total = rows.reduce(

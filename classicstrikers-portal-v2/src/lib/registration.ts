@@ -11,7 +11,7 @@ export type EntryResult = { entry: Entry; problem?: undefined } | { entry?: unde
 
 export async function checkEntry(
   form: FormData,
-  options: { exceptId?: string; photoRequired: boolean; checkDomain: boolean },
+  options: { tournamentId: string; exceptId?: string; photoRequired: boolean; checkDomain: boolean },
 ): Promise<EntryResult> {
   const read = readPlayer(form);
   if (!read.player) return { problem: read.problem };
@@ -24,9 +24,9 @@ export async function checkEntry(
 
   const clash = await sql<{ phone: string; email: string }>(
     `select phone, email from registrations
-     where id <> $4 and (phone = $1 or email = $2 or ($3 <> '' and lower(ch_profile) = lower($3)))
+     where tournament_id = $5 and id <> $4 and (phone = $1 or email = $2 or ($3 <> '' and lower(ch_profile) = lower($3)))
      limit 5`,
-    [player.phone, player.email, player.profile, options.exceptId ?? ""],
+    [player.phone, player.email, player.profile, options.exceptId ?? "", options.tournamentId],
   );
   if (clash.some((row) => row.phone === player.phone)) return { problem: "taken" };
   if (clash.some((row) => row.email === player.email)) return { problem: "email_taken" };
@@ -42,18 +42,18 @@ export function tokenOk(token: string): boolean {
   return /^[A-Za-z0-9_-]{20,64}$/.test(token);
 }
 
-export async function insertPlayer(id: string, player: PlayerInput, token: string, status: "registered" | "waitlist" = "registered"): Promise<void> {
+export async function insertPlayer(id: string, tournamentId: string, player: PlayerInput, token: string, status: "registered" | "waitlist" = "registered"): Promise<void> {
   await sql(
     `insert into registrations
-      (id, full_name, phone, email, role, batting, batting_order, bowling, area, notes,
+      (id, tournament_id, full_name, phone, email, role, batting, batting_order, bowling, area, notes,
        ch_profile, ch_matches, ch_runs, ch_high_score, ch_bat_avg, ch_strike_rate,
        ch_wickets, ch_economy, ch_best_bowling, rules_accepted_at, edit_token, status)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, now(), $20, $21)`,
+     values ($1, $22, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, now(), $20, $21)`,
     [
       id, player.fullName, player.phone, player.email, player.role, player.batting, player.battingOrder,
       player.bowling, player.area, player.notes, player.profile, player.matches, player.runs,
       player.highScore, player.battingAvg, player.strikeRate, player.wickets, player.economy,
-      player.bestBowling, token, status,
+      player.bestBowling, token, status, tournamentId,
     ],
   );
 }

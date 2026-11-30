@@ -4,11 +4,11 @@ import { SlidersHorizontal, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { selectClass } from "@/components/field";
 import { PlayerTile, tileGrid } from "@/components/player-card";
-import type { PublicPlayer } from "@/lib/data";
+import type { AuctionMarks, PublicPlayer } from "@/lib/data";
 
 type Group = { id: number; name: string };
 
-export function RosterBrowser({ players, groups }: { players: PublicPlayer[]; groups: Group[] }) {
+export function RosterBrowser({ players, groups, marks }: { players: PublicPlayer[]; groups: Group[]; marks: AuctionMarks }) {
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("");
   const [group, setGroup] = useState("");
@@ -106,6 +106,7 @@ export function RosterBrowser({ players, groups }: { players: PublicPlayer[]; gr
             <PlayerTile
               key={player.id}
               player={player}
+              marks={marks}
               group={player.teamId != null && player.status === "sold" ? groupName.get(player.teamId) : undefined}
             />
           ))}

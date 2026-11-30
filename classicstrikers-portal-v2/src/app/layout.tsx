@@ -4,6 +4,7 @@ import { Oswald, Source_Sans_3, Source_Serif_4 } from "next/font/google";
 import { Suspense } from "react";
 import { HeaderFallback, SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { AuctionAlerts } from "@/components/auction-alerts";
 import { StickyRegister } from "@/components/sticky-register";
 import { themeScript } from "@/components/theme-toggle";
 import "./globals.css";
@@ -64,6 +65,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <SiteHeader />
           </Suspense>
         </div>
+        <Suspense fallback={null}>
+          <AuctionAlerts />
+        </Suspense>
         <main id="content" className="flex-1">
           {children}
         </main>

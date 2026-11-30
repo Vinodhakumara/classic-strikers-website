@@ -7,7 +7,8 @@ import { Prose } from "@/components/prose";
 import { Scoreboard } from "@/components/scoreboard";
 import { rs } from "@/lib/content";
 import { PlayerTile } from "@/components/player-card";
-import { block, countdownFor, getBlocks, getMatches, getNews, getRegistrationCount, getRoster, getSeries, getSettings } from "@/lib/data";
+import { AuctionSpotlight } from "@/components/auction-spotlight";
+import { block, countdownFor, getAuctionMarks, getBlocks, getBoard, getMatches, getNews, getRegistrationCount, getRoster, getSeries, getSettings } from "@/lib/data";
 import { Countdown } from "@/components/countdown";
 
 const stepIcons = [ClipboardList, Gavel, Trophy];
@@ -21,7 +22,7 @@ export default function HomePage() {
 }
 
 async function HomeBody() {
-  const [settings, blocks, series, news, registered, roster, matches] = await Promise.all([
+  const [settings, blocks, series, news, registered, roster, matches, marks, board] = await Promise.all([
     getSettings(),
     getBlocks(),
     getSeries(),
@@ -29,6 +30,8 @@ async function HomeBody() {
     getRegistrationCount(),
     getRoster(),
     getMatches(),
+    getAuctionMarks(),
+    getBoard(),
   ]);
   const countdown = countdownFor(settings);
   const placedByGroup = Object.fromEntries(
@@ -37,7 +40,8 @@ async function HomeBody() {
       return [side.id, { count: players.length, spent: players.reduce((sum, player) => sum + (player.auctionPrice ?? 0), 0) }];
     }),
   );
-  const squad = [...roster].sort((a, b) => Number(b.photoV != null) - Number(a.photoV != null)).slice(0, 8);
+  const spotlighted = (player: { id: string }) => Number(player.id === marks.topId || player.id === marks.liveId);
+  const squad = [...roster].sort((a, b) => spotlighted(b) - spotlighted(a) || Number(b.photoV != null) - Number(a.photoV != null)).slice(0, 8);
   const about = block(blocks, "about", "The club", "");
   const steps = block(blocks, "steps", "How it works", "");
   const kit = block(blocks, "kit", "One club, one jersey", "");
@@ -142,6 +146,8 @@ async function HomeBody() {
         </section>
       </Frame>
 
+      {settings.rosterPublic ? <AuctionSpotlight roster={roster} marks={marks} auctionName={board.auction?.name ?? ""} /> : null}
+
       <section className="mt-20">
         <Frame>
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -157,6 +163,7 @@ async function HomeBody() {
                   key={player.id}
                   player={player}
                   showStats={false}
+                  marks={marks}
                   group={player.status === "sold" ? series.sides.find((side) => side.id === player.teamId)?.name : undefined}
                 />
               ))}

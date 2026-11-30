@@ -265,3 +265,35 @@
     animation: none;
   }
 }
+
+@keyframes stamp-in {
+  0% { opacity: 0; transform: scale(2.4) rotate(var(--stamp-tilt, -10deg)); }
+  60% { opacity: 1; transform: scale(0.94) rotate(var(--stamp-tilt, -10deg)); }
+  100% { opacity: 1; transform: scale(1) rotate(var(--stamp-tilt, -10deg)); }
+}
+
+.stamp {
+  transform: rotate(var(--stamp-tilt, -10deg));
+  animation: stamp-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@keyframes alert-in {
+  0% { opacity: 0; transform: scale(0.85); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.alert-card {
+  animation: alert-in 0.3s ease-out both;
+}
+
+@keyframes alert-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp,
+  .alert-card {
+    animation: none;
+  }
+}

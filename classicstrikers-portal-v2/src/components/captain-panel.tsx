@@ -2,7 +2,8 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { LotTimer } from "@/components/lot-timer";
 import { groupColor } from "@/components/player-card";
 import { PlayerPhoto } from "@/components/player-photo";
-import { rs } from "@/lib/content";
+import { LowPurse } from "@/components/low-purse";
+import { purseLow, rs } from "@/lib/content";
 import type { Board, Settings } from "@/lib/data";
 
 export function CaptainPanel({ board, settings, teamId }: { board: Board; settings: Settings; teamId: number | null }) {
@@ -19,6 +20,12 @@ export function CaptainPanel({ board, settings, teamId }: { board: Board; settin
         <span className="grid size-8 place-items-center bg-[#d4a72c] font-display text-[#1c1412]">C</span>
         <h2 className="font-serif text-2xl">Captain&apos;s view{side ? `: ${side.name}` : ""}</h2>
       </div>
+      {side && left != null && purseLow(side.spent, settings.maxPurse) ? (
+        <div role="alert" className="flex flex-wrap items-center gap-3 border-2 border-[#c0392b] bg-[#c0392b]/10 p-3">
+          <LowPurse left={left} />
+          <p className="text-sm font-semibold">Less than 10% of your money is left. Bid carefully.</p>
+        </div>
+      ) : null}
       {side ? (
         <>
           <dl className="grid grid-cols-3 gap-3 text-center">
@@ -26,7 +33,7 @@ export function CaptainPanel({ board, settings, teamId }: { board: Board; settin
               <dt className="text-xs tracking-[0.14em] text-muted-foreground uppercase">Spent</dt>
               <dd className="font-display text-xl tabular-nums sm:text-2xl">{rs(side.spent)}</dd>
             </div>
-            <div className="border border-foreground/15 p-3">
+            <div className={`border p-3 ${left != null && side && purseLow(side.spent, settings.maxPurse) ? "border-2 border-[#c0392b] bg-[#c0392b]/10" : "border-foreground/15"}`}>
               <dt className="text-xs tracking-[0.14em] text-muted-foreground uppercase">Money left</dt>
               <dd className="font-display text-xl tabular-nums sm:text-2xl">{left == null ? "No limit" : rs(left)}</dd>
             </div>

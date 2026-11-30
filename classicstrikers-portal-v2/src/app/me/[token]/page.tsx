@@ -25,9 +25,10 @@ export default function MyEntryPage({ params, searchParams }: { params: Params; 
 async function Body({ params, searchParams }: { params: Params; searchParams: Search }) {
   const [{ token }, query] = await Promise.all([params, searchParams]);
   if (!tokenOk(token)) notFound();
-  const [player, series] = await Promise.all([getPlayerByToken(token), getSeries()]);
+  const player = await getPlayerByToken(token);
   if (!player) notFound();
-  const captainView = player.isCaptain && player.status !== "withdrawn" ? await Promise.all([getBoard(), getSettings()]) : null;
+  const series = await getSeries(player.tournamentId);
+  const captainView = player.isCaptain && player.status !== "withdrawn" ? await Promise.all([getBoard(player.tournamentId), getSettings(player.tournamentId)]) : null;
   const notice = typeof query.notice === "string" ? query.notice : undefined;
   const group = series.sides.find((side) => side.id === player.teamId)?.name;
   const withdrawn = player.status === "withdrawn";
