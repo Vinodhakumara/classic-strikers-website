@@ -61,7 +61,7 @@ export async function SiteHeader() {
   return (
     <header>
       <div className="bg-primary text-primary-foreground">
-        <Frame className="flex items-center justify-between gap-3 py-2 text-[0.7rem] tracking-[0.18em] uppercase">
+        <Frame className="flex items-center justify-between gap-3 py-2 text-xs tracking-[0.18em] uppercase">
           <span>{settings.seasonName}</span>
           <span className="text-right">{gateLabel(settings)}</span>
         </Frame>
@@ -88,7 +88,7 @@ export function HeaderFallback() {
   return (
     <header>
       <div className="bg-primary text-primary-foreground">
-        <Frame className="py-2 text-[0.7rem] tracking-[0.18em] uppercase">Classic Strikers</Frame>
+        <Frame className="py-2 text-xs tracking-[0.18em] uppercase">Classic Strikers</Frame>
       </div>
       <div className="border-b border-foreground/15 bg-card/60">
         <Frame className="flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between">

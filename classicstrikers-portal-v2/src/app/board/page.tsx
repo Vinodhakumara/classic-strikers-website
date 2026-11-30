@@ -1,10 +1,15 @@
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { KeepAwake } from "@/components/keep-awake";
 import { Frame, Opening } from "@/components/frame";
+import { LotTimer } from "@/components/lot-timer";
+import { QrCode } from "@/components/qr-code";
+import { SoldChime, SoundToggle } from "@/components/sound";
 import { PlayerPhoto } from "@/components/player-photo";
 import { groupColor, Stats } from "@/components/player-card";
 import { rs } from "@/lib/content";
 import { getBoard, getSettings, type Board } from "@/lib/data";
+import { siteOrigin } from "@/lib/site";
 
 export const metadata = { title: "Auction board", robots: { index: false } };
 
@@ -17,32 +22,44 @@ export default function BoardPage() {
 }
 
 async function BoardBody() {
-  const [board, settings] = await Promise.all([getBoard(), getSettings()]);
+  const [board, settings, origin] = await Promise.all([getBoard(), getSettings(), siteOrigin()]);
   const player = board.player;
   const bid = Math.max(board.bid, settings.basePrice);
   return (
     <div className="hero-surface min-h-[80vh]">
       <AutoRefresh seconds={3} />
+      <KeepAwake />
       {board.lastSold ? <SoldOverlay sold={board.lastSold} /> : null}
       <Frame className="grid gap-10 py-10">
-        <p className="text-xs tracking-[0.3em] text-[#e9b8c1] uppercase">
-          {settings.clubName} · Live auction · Base price {rs(settings.basePrice)}
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <p className="text-xs tracking-[0.3em] text-[#e9b8c1] uppercase">
+            {settings.clubName} · Live auction · Base price {rs(settings.basePrice)}
+          </p>
+          <div className="flex items-start gap-5">
+            <SoundToggle />
+            <div className="hidden sm:block">
+              <QrCode url={`${origin}/auction`} label="Follow live on your phone" />
+            </div>
+          </div>
+        </div>
         {player ? (
           <section className="grid items-center gap-8 md:grid-cols-[20rem_1fr]">
-            <PlayerPhoto id={player.id} name={player.fullName} version={player.photoV} className="aspect-[4/5] w-full max-w-80 border-4 border-[#f7f1e6]/80 text-8xl" />
-            <div className="grid gap-5">
-              <h1 className="font-serif text-5xl leading-tight sm:text-7xl xl:text-8xl">{player.fullName}</h1>
-              <p className="text-xl tracking-[0.12em] text-[#e9b8c1] uppercase xl:text-3xl">
+            <PlayerPhoto id={player.id} name={player.fullName} version={player.photoV} className="aspect-[4/5] w-24 border-4 border-[#f7f1e6]/80 text-6xl sm:w-full sm:max-w-80 sm:text-8xl" />
+            <div className="grid gap-3 sm:gap-5">
+              <h1 className="font-serif text-4xl leading-tight sm:text-7xl xl:text-8xl">{player.fullName}</h1>
+              <p className="text-base tracking-[0.12em] text-[#e9b8c1] uppercase sm:text-xl xl:text-3xl">
                 {player.role} · {player.batting} bat · {player.battingOrder}
               </p>
-              {player.bowling ? <p className="text-lg text-[#f7f1e6]/80">{player.bowling}</p> : null}
+              {player.bowling ? <p className="hidden text-lg text-[#f7f1e6]/80 sm:block">{player.bowling}</p> : null}
+              <div className="grid grid-cols-2 items-end gap-4 sm:gap-6">
+                <div>
+                  <p className="text-xs tracking-[0.3em] text-[#e9b8c1] uppercase sm:text-sm">Current bid</p>
+                  <p className="font-display text-[clamp(1.75rem,9vw,3rem)] whitespace-nowrap sm:text-6xl xl:text-7xl">{rs(bid)}</p>
+                </div>
+                {board.timer ? <LotTimer remainingMs={board.timer.remainingMs} totalMs={board.timer.totalMs} /> : null}
+              </div>
               <div className="bg-[#f7f1e6]/10 p-4 text-[#f7f1e6] xl:scale-110 xl:origin-left [&_dt]:text-[#e9b8c1]">
                 <Stats stats={player.stats} />
-              </div>
-              <div>
-                <p className="text-sm tracking-[0.3em] text-[#e9b8c1] uppercase">Current bid</p>
-                <p className="font-display text-8xl sm:text-9xl">{rs(bid)}</p>
               </div>
             </div>
           </section>
@@ -87,6 +104,7 @@ function SoldOverlay({ sold }: { sold: NonNullable<Board["lastSold"]> }) {
   const color = groupColor(sold.groupId);
   return (
     <div className="sold-overlay fixed inset-0 z-50 grid place-items-center bg-black/80 p-6" role="alert">
+      <SoldChime />
       <div className="sold-stamp grid max-w-3xl justify-items-center gap-5 text-center">
         <p className="font-display text-7xl tracking-[0.2em] sm:text-9xl" style={{ color }}>
           SOLD!

@@ -25,7 +25,7 @@ export function Stats({ stats }: { stats: PlayerStats }) {
     <dl className="flex flex-wrap gap-x-4 gap-y-2">
       {chips.map((chip) => (
         <div key={chip.label}>
-          <dt className="text-[0.65rem] tracking-[0.16em] text-muted-foreground uppercase">{chip.label}</dt>
+          <dt className="text-xs tracking-[0.16em] text-muted-foreground uppercase">{chip.label}</dt>
           <dd className="font-display text-lg leading-tight tabular-nums">{chip.value}</dd>
         </div>
       ))}
@@ -64,7 +64,7 @@ export function PlayerTile({
     >
       <div className="relative">
         <PlayerPhoto id={player.id} name={player.fullName} version={player.photoV} className="aspect-[4/5] w-full text-6xl" />
-        <span className="absolute top-2 left-2 flex items-center gap-1 bg-[#1c1412]/85 px-2 py-1 text-[0.65rem] tracking-[0.12em] text-[#f7f1e6] uppercase">
+        <span className="absolute top-2 left-2 flex items-center gap-1 bg-[#1c1412]/85 px-2 py-1 text-xs tracking-[0.12em] text-[#f7f1e6] uppercase">
           <RoleIcon role={player.role} className="size-3.5" />
           {player.role}
         </span>
@@ -79,12 +79,12 @@ export function PlayerTile({
             className="absolute right-0 bottom-0 flex items-baseline gap-1.5 px-3 py-1.5 font-display text-[#1c1412]"
             style={{ backgroundColor: accent }}
           >
-            <span className="text-[0.65rem] tracking-[0.18em]">{top ? "TOP BUY" : "SOLD"}</span>
+            <span className="text-xs tracking-[0.18em]">{top ? "TOP BUY" : "SOLD"}</span>
             <span className="text-lg">{rs(player.auctionPrice ?? 0)}</span>
           </span>
         ) : null}
         {group ? (
-          <span className="absolute bottom-0 left-0 flex items-center gap-1.5 bg-[#1c1412]/90 px-2.5 py-1 text-[0.65rem] tracking-[0.14em] text-[#f7f1e6] uppercase">
+          <span className="absolute bottom-11 left-0 flex items-center gap-1.5 bg-[#1c1412]/90 px-2.5 py-1 text-xs tracking-[0.14em] text-[#f7f1e6] uppercase">
             <span className="size-2 rounded-full" style={{ backgroundColor: accent }} />
             {group}
           </span>

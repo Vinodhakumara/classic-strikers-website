@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { KeepAwake } from "@/components/keep-awake";
 import { AreaField, selectClass, TextField } from "@/components/field";
 import { Flash } from "@/components/flash";
 import { Frame } from "@/components/frame";
@@ -90,7 +92,7 @@ export function DeskView({
         </form>
       </div>
       <Flash code={notice} />
-      <nav className="flex flex-wrap gap-4 border-b border-foreground/15" aria-label="Desk">
+      <nav className="-mx-4 flex gap-1 overflow-x-auto border-b border-foreground/15 px-4 sm:mx-0 sm:px-0" aria-label="Desk">
         {tabs.map(([id, label]) => (
           <Link
             key={id}
@@ -98,8 +100,8 @@ export function DeskView({
             aria-current={current === id ? "page" : undefined}
             className={
               current === id
-                ? "border-b-2 border-primary pb-2 text-sm font-semibold"
-                : "border-b-2 border-transparent pb-2 text-sm text-muted-foreground"
+                ? "flex min-h-11 shrink-0 items-center border-b-2 border-primary px-3 text-sm font-semibold"
+                : "flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-sm text-muted-foreground"
             }
           >
             {label}
@@ -108,6 +110,12 @@ export function DeskView({
       </nav>
       {current === "season" ? <Season settings={settings} blocks={blocks} series={series} /> : null}
       {current === "players" ? <PlayersTab players={players} series={series} basePrice={settings.basePrice} query={query} /> : null}
+      {current === "auction" ? (
+        <>
+          <AutoRefresh seconds={5} />
+          <KeepAwake />
+        </>
+      ) : null}
       {current === "auction" ? (
         <AuctionTab board={board} pool={players.filter((player) => player.status === "registered")} series={series} basePrice={settings.basePrice} bids={bids} settings={settings} />
       ) : null}

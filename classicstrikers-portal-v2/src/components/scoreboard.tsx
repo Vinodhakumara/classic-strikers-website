@@ -37,7 +37,7 @@ export function Scoreboard({
             style={{ borderTop: `8px solid ${groupColor(side.id)}` }}
           >
             {leader === side.id ? (
-              <span className="absolute top-3 right-3 bg-[#1c1412] px-2 py-1 text-[0.6rem] tracking-[0.2em] text-[#f7f1e6] uppercase">Leading</span>
+              <span className="absolute top-3 right-3 bg-[#1c1412] px-2 py-1 text-xs tracking-[0.2em] text-[#f7f1e6] uppercase">Leading</span>
             ) : null}
             <h3 className="font-serif text-2xl">{side.name}</h3>
             {side.note ? <p className="text-sm text-muted-foreground">{side.note}</p> : null}
@@ -56,7 +56,7 @@ export function Scoreboard({
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           {last ? (
             <div className="border border-foreground/15 bg-card p-3">
-              <dt className="text-[0.65rem] tracking-[0.18em] text-muted-foreground uppercase">Last result</dt>
+              <dt className="text-xs tracking-[0.18em] text-muted-foreground uppercase">Last result</dt>
               <dd className="mt-1 font-serif text-lg">
                 {last.label}:{" "}
                 {last.winnerTeamId === 1 ? `${series.sides[0].name} won` : last.winnerTeamId === 2 ? `${series.sides[1].name} won` : "level"}
@@ -65,7 +65,7 @@ export function Scoreboard({
           ) : null}
           {next ? (
             <div className="border border-foreground/15 bg-card p-3">
-              <dt className="text-[0.65rem] tracking-[0.18em] text-muted-foreground uppercase">Next match</dt>
+              <dt className="text-xs tracking-[0.18em] text-muted-foreground uppercase">Next match</dt>
               <dd className="mt-1 font-serif text-lg">
                 {next.label}
                 {next.playedOn ? ` · ${formatDateOnly(next.playedOn)}` : ""}

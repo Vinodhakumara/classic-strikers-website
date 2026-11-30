@@ -59,18 +59,22 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <Suspense fallback={<HeaderFallback />}>
-          <SiteHeader />
-        </Suspense>
+        <div className="print:hidden">
+          <Suspense fallback={<HeaderFallback />}>
+            <SiteHeader />
+          </Suspense>
+        </div>
         <main id="content" className="flex-1">
           {children}
         </main>
-        <Suspense fallback={<div className="h-24" />}>
-          <SiteFooter />
-        </Suspense>
-        <Suspense fallback={null}>
-          <StickyRegister />
-        </Suspense>
+        <div className="print:hidden">
+          <Suspense fallback={<div className="h-24" />}>
+            <SiteFooter />
+          </Suspense>
+          <Suspense fallback={null}>
+            <StickyRegister />
+          </Suspense>
+        </div>
       </body>
     </html>
   );

@@ -3,13 +3,20 @@
 import { Check } from "lucide-react";
 import { Children, useRef, useState } from "react";
 import { cn } from "cn";
+import { SubmitError, useRegisterForm } from "@/components/register-form";
 import { Button } from "@/components/ui/button";
 
 export function Stepper({ labels, children, submit }: { labels: string[]; children: React.ReactNode; submit: React.ReactNode }) {
   const steps = Children.toArray(children);
   const [index, setIndex] = useState(0);
+  const { jump } = useRegisterForm();
+  const [seenJump, setSeenJump] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const last = index === steps.length - 1;
+  if (jump && jump.id !== seenJump) {
+    setSeenJump(jump.id);
+    setIndex(Math.min(jump.step, steps.length - 1));
+  }
 
   function valid(): boolean {
     const fields = root.current?.querySelectorAll<HTMLInputElement>(
@@ -51,6 +58,7 @@ export function Stepper({ labels, children, submit }: { labels: string[]; childr
           </li>
         ))}
       </ol>
+      <SubmitError />
       {steps.map((step, position) => (
         <div key={position} data-step={position} hidden={position !== index} className="min-w-0">
           {step}

@@ -39,7 +39,7 @@ async function TournamentBody() {
         <h2 className="font-serif text-3xl">{rules.title}</h2>
         <Prose text={rules.body} className="mt-4 max-w-3xl space-y-4 font-serif text-lg leading-relaxed" />
       </section>
-      <section>
+      <section className="min-w-0">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="font-serif text-3xl">The card</h2>
           <div className="flex flex-wrap gap-2">
@@ -57,7 +57,50 @@ async function TournamentBody() {
             No matches on the card yet. They appear here when the club desk adds them.
           </p>
         ) : (
-          <div className="mt-4 overflow-x-auto border border-foreground">
+          <>
+          <ul className="mt-4 grid gap-3 md:hidden">
+            {matches.map((match) => (
+              <li key={match.id} className="grid gap-2 border border-foreground/25 bg-card p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="font-serif text-lg leading-snug">{match.label}</p>
+                  <span
+                    className="shrink-0 px-2 py-0.5 text-xs font-semibold tracking-[0.08em] uppercase"
+                    style={
+                      match.status === "completed" && match.winnerTeamId != null
+                        ? { backgroundColor: groupColor(match.winnerTeamId), color: "#1c1412" }
+                        : { border: "1px solid currentColor" }
+                    }
+                  >
+                    {resultLine(match.status, match.winnerTeamId, first.name, second.name)}
+                  </span>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {formatDateOnly(match.playedOn)}
+                  {match.venue ? ` · ${match.venue}` : ""}
+                </p>
+                <dl className="grid grid-cols-2 gap-2 text-sm">
+                  <div className={match.winnerTeamId === 1 ? "font-semibold" : ""}>
+                    <dt className="text-xs text-muted-foreground">{first.name}</dt>
+                    <dd className="tabular-nums">{match.team1Score || "—"}</dd>
+                  </div>
+                  <div className={match.winnerTeamId === 2 ? "font-semibold" : ""}>
+                    <dt className="text-xs text-muted-foreground">{second.name}</dt>
+                    <dd className="tabular-nums">{match.team2Score || "—"}</dd>
+                  </div>
+                </dl>
+                {match.motmName && settings.rosterPublic ? (
+                  <p className="text-sm text-muted-foreground">
+                    Player of the match:{" "}
+                    <Link href={`/players/${match.motmId}`} className="font-medium text-foreground underline underline-offset-4">
+                      {match.motmName}
+                    </Link>
+                  </p>
+                ) : null}
+                {match.summary ? <p className="text-sm text-muted-foreground">{match.summary}</p> : null}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 hidden overflow-x-auto border border-foreground md:block">
             <table className="w-full min-w-[40rem] text-left text-sm">
               <thead className="bg-primary text-primary-foreground">
                 <tr>
@@ -104,6 +147,7 @@ async function TournamentBody() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
     </Frame>

@@ -122,7 +122,7 @@ export function PlayersTab({
             <option value="restore">Restore withdrawn</option>
           </select>
         </label>
-        <Button type="submit" className="h-10">
+        <Button type="submit" className="h-12 md:h-10">
           Apply
         </Button>
         <SelectAll form="bulk" />
@@ -187,7 +187,7 @@ export function PlayersTab({
                   Price (Rs.)
                   <input name="price" inputMode="numeric" defaultValue={player.auctionPrice ?? basePrice} className={`${selectClass} w-28`} />
                 </label>
-                <Button type="submit" className="h-10">
+                <Button type="submit" className="h-12 md:h-10">
                   Place
                 </Button>
               </form>
@@ -196,10 +196,21 @@ export function PlayersTab({
             {player.status !== "withdrawn" ? <Mini intent="withdraw" id={player.id} label="Withdraw" /> : null}
             {player.status === "withdrawn" ? <Mini intent="restore" id={player.id} label="Restore" /> : null}
             {player.status === "waitlist" ? <Mini intent="promote" id={player.id} label="Take off waiting list" /> : null}
-            <Mini intent={player.photoHidden ? "show_photo" : "hide_photo"} id={player.id} label={player.photoHidden ? "Show photo" : "Hide photo"} />
-            <Mini intent={player.isCaptain ? "uncaptain" : "captain"} id={player.id} label={player.isCaptain ? "Remove captain" : "Make captain"} />
-            <Mini intent={player.contactChecked ? "uncheck" : "check"} id={player.id} label={player.contactChecked ? "Clear contact check" : "Mark contact checked"} />
-            <Mini intent="remove" id={player.id} label="Delete" />
+            <details className="w-full border border-foreground/10 px-3 py-2">
+              <summary className="flex min-h-9 cursor-pointer items-center text-sm font-medium">More actions</summary>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Mini intent={player.photoHidden ? "show_photo" : "hide_photo"} id={player.id} label={player.photoHidden ? "Show photo" : "Hide photo"} />
+                <Mini intent={player.isCaptain ? "uncaptain" : "captain"} id={player.id} label={player.isCaptain ? "Remove captain" : "Make captain"} />
+                <Mini intent={player.contactChecked ? "uncheck" : "check"} id={player.id} label={player.contactChecked ? "Clear contact check" : "Mark contact checked"} />
+                <details className="w-full border border-destructive/30 px-3 py-2">
+                  <summary className="flex min-h-9 cursor-pointer items-center text-sm text-destructive">Delete this player…</summary>
+                  <p className="mt-2 text-sm">This removes {player.fullName} and their photo for good. It cannot be undone.</p>
+                  <div className="mt-2">
+                    <Mini intent="remove" id={player.id} label="Yes, delete permanently" />
+                  </div>
+                </details>
+              </div>
+            </details>
           </div>
           {player.editToken ? (
             <p className="mt-3 text-xs text-muted-foreground">
@@ -250,7 +261,7 @@ function Mini({ intent, id, label }: { intent: string; id: string; label: string
     <form action="/api/desk/player" method="post">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="intent" value={intent} />
-      <Button type="submit" variant="outline" className="h-10 bg-card">
+      <Button type="submit" variant="outline" className="h-11 bg-card md:h-10">
         {label}
       </Button>
     </form>

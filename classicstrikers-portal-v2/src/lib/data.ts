@@ -632,6 +632,8 @@ export async function getMedia(kind: "gallery" | "sponsor", includeHidden = fals
 export type Board = {
   player: PublicPlayer | null;
   bid: number;
+  timer: { remainingMs: number; totalMs: number } | null;
+  timerSeconds: number;
   sides: { id: number; name: string; players: PublicPlayer[]; spent: number }[];
   lastSold: { player: PublicPlayer; groupId: number | null; groupName: string; price: number } | null;
 };
@@ -639,7 +641,7 @@ export type Board = {
 export async function getBoard(): Promise<Board> {
   await connection();
   const [settings, series, roster, recent] = await Promise.all([
-    sql<{ key: string; value: string }>(`select key, value from settings where key in ('block_player', 'block_bid')`),
+    sql<{ key: string; value: string }>(`select key, value from settings where key in ('block_player', 'block_bid', 'block_timer_end', 'bid_timer_seconds')`),
     getSeries(),
     getRoster(),
     sql<{ registration_id: string; amount: number; team_id: number | null }>(
@@ -649,12 +651,17 @@ export async function getBoard(): Promise<Board> {
   ]);
   const playerId = settings.find((row) => row.key === "block_player")?.value ?? "";
   const bid = Number(settings.find((row) => row.key === "block_bid")?.value) || 0;
+  const timerEnd = Number(settings.find((row) => row.key === "block_timer_end")?.value) || 0;
+  const timerRaw = settings.find((row) => row.key === "bid_timer_seconds")?.value ?? "";
+  const timerSeconds = timerRaw === "" ? 30 : Math.min(300, Math.max(0, Number(timerRaw) || 0));
   const player = playerId ? (roster.find((item) => item.id === playerId) ?? (await getPlayerById(playerId))) : null;
   const sold = !player && recent[0] ? roster.find((item) => item.id === recent[0].registration_id) : undefined;
   const groupId = recent[0]?.team_id == null ? null : Number(recent[0].team_id);
   return {
     player,
     bid,
+    timer: player && timerEnd > 0 ? { remainingMs: timerEnd - Date.now(), totalMs: Math.max(timerSeconds, 1) * 1000 } : null,
+    timerSeconds,
     sides: series.sides.map((side) => {
       const players = roster.filter((item) => item.teamId === side.id && item.status === "sold");
       return { id: side.id, name: side.name, players, spent: players.reduce((sum, item) => sum + (item.auctionPrice ?? 0), 0) };

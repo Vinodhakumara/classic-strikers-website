@@ -126,9 +126,34 @@ async function setBoard(player: string, bid: number) {
   }
 }
 
+async function setting(key: string): Promise<string> {
+  const rows = await sql<{ value: string }>(`select value from settings where key = $1`, [key]);
+  return rows[0]?.value ?? "";
+}
+
+async function saveSetting(key: string, value: string) {
+  await sql(`insert into settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value`, [key, value]);
+}
+
+async function timerSeconds(): Promise<number> {
+  const raw = await setting("bid_timer_seconds");
+  return raw === "" ? 30 : Math.min(300, Math.max(0, Number(raw) || 0));
+}
+
+async function startTimer(seconds: number) {
+  await saveSetting("block_timer_end", seconds > 0 ? String(Date.now() + seconds * 1000) : "");
+}
+
 export async function auctionControl(request: Request, form: FormData) {
   const intent = field(form, "intent");
   const board = await boardSettings();
+
+  if (intent === "timer_seconds") {
+    const seconds = Number(field(form, "seconds"));
+    if (!Number.isInteger(seconds) || seconds < 0 || seconds > 300) return back(request, "auction", "invalid");
+    await saveSetting("bid_timer_seconds", String(seconds));
+    return back(request, "auction", "saved");
+  }
 
   if (intent === "put" || intent === "draw") {
     let id = field(form, "id");
@@ -139,6 +164,7 @@ export async function auctionControl(request: Request, form: FormData) {
     const info = idOk(id) ? await playerInfo(id) : null;
     if (!info || info.state.status !== "registered") return back(request, "auction", "invalid");
     await setBoard(id, board.base);
+    await startTimer(await timerSeconds());
     await logBid(id, "open", board.base);
     await logAction("Put on the block", info.name);
     return back(request, "auction", "saved");
@@ -152,13 +178,44 @@ export async function auctionControl(request: Request, form: FormData) {
     const price = bump > 0 ? Math.max(board.bid, board.base) + bump : Number(typed);
     if (!Number.isInteger(price) || price < board.base || price > 100000) return back(request, "auction", "price");
     await setBoard(board.player, price);
+    await startTimer(await timerSeconds());
     await logBid(board.player, "bid", price);
+    return back(request, "auction", "saved");
+  }
+
+  if (intent === "undo_bid") {
+    const recent = await sql<{ id: number | string; kind: string; amount: number }>(
+      `select id, kind, amount from auction_bids where registration_id = $1 order by id desc limit 2`,
+      [board.player],
+    );
+    if (recent[0]?.kind !== "bid" || !recent[1]) return back(request, "auction", "invalid");
+    await sql(`delete from auction_bids where id = $1`, [recent[0].id]);
+    await setBoard(board.player, Number(recent[1].amount));
+    await startTimer(await timerSeconds());
+    await logAction("Undid the last bid", `Back to Rs. ${Number(recent[1].amount)}`);
+    return back(request, "auction", "saved");
+  }
+
+  if (intent === "timer_restart") {
+    await startTimer((await timerSeconds()) || 30);
+    return back(request, "auction", "saved");
+  }
+
+  if (intent === "timer_add") {
+    const end = Number(await setting("block_timer_end")) || 0;
+    await saveSetting("block_timer_end", String(Math.max(end, Date.now()) + 10_000));
+    return back(request, "auction", "saved");
+  }
+
+  if (intent === "timer_stop") {
+    await startTimer(0);
     return back(request, "auction", "saved");
   }
 
   if (intent === "clear") {
     await logBid(board.player, "unsold", Math.max(board.bid, board.base));
     await setBoard("", board.base);
+    await startTimer(0);
     return back(request, "auction", "saved");
   }
 
@@ -174,6 +231,7 @@ export async function auctionControl(request: Request, form: FormData) {
     const teamName = await sql<{ name: string }>(`select name from teams where id = $1`, [team]);
     await logAction("Sold", `${info.name} to ${teamName[0]?.name ?? `group ${team}`} for Rs. ${price}`, info.state);
     await setBoard("", board.base);
+    await startTimer(0);
     return back(request, "auction", "sold");
   }
   return back(request, "auction", "invalid");

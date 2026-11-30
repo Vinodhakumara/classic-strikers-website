@@ -86,15 +86,15 @@ async function HomeBody() {
             ) : null}
             <dl className="mt-10 grid max-w-xl grid-cols-3 gap-4 border-t border-[#f7f1e6]/20 pt-6">
               <div>
-                <dt className="text-[0.65rem] tracking-[0.18em] text-[#e9b8c1] uppercase">Auction base price</dt>
+                <dt className="text-xs tracking-[0.18em] text-[#e9b8c1] uppercase">Auction base price</dt>
                 <dd className="mt-1 font-display text-4xl sm:text-5xl">{rs(settings.basePrice)}</dd>
               </div>
               <div>
-                <dt className="text-[0.65rem] tracking-[0.18em] text-[#e9b8c1] uppercase">Groups</dt>
+                <dt className="text-xs tracking-[0.18em] text-[#e9b8c1] uppercase">Groups</dt>
                 <dd className="mt-1 font-display text-4xl sm:text-5xl">2</dd>
               </div>
               <div>
-                <dt className="text-[0.65rem] tracking-[0.18em] text-[#e9b8c1] uppercase">{registered > 0 ? "Registered" : "Registration"}</dt>
+                <dt className="text-xs tracking-[0.18em] text-[#e9b8c1] uppercase">{registered > 0 ? "Registered" : "Registration"}</dt>
                 <dd className="mt-1 font-display text-4xl tabular-nums sm:text-5xl">
                   {registered > 0 ? registered : settings.registrationOpen ? "Open" : "Closed"}
                 </dd>

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { isUniqueViolation } from "@/lib/content";
 import { sql } from "@/lib/db";
-import { field, forbidden, originOk, redirectTo } from "@/lib/http";
+import { forbidden, originOk, redirectTo } from "@/lib/http";
 import { storePhoto } from "@/lib/photo";
 import { getSettings } from "@/lib/data";
 import { allow, clientKey } from "@/lib/rate";
@@ -13,7 +13,6 @@ export async function POST(request: Request) {
     return redirectTo(request, "/register?notice=slow");
   }
   const form = await request.formData();
-  if (field(form, "hp_field") !== "") return redirectTo(request, "/register?notice=sent");
   if (form.get("accept_rules") !== "on") return redirectTo(request, "/register?notice=rules");
   if (form.get("accept_photo") !== "on") return redirectTo(request, "/register?notice=consent");
 

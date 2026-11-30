@@ -229,3 +229,21 @@
     animation: none;
   }
 }
+
+@media print {
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .hero-surface {
+    background: #fff !important;
+    color: #000 !important;
+    background-image: none !important;
+  }
+  .hero-surface * {
+    color: #000 !important;
+  }
+  main section {
+    break-inside: avoid;
+  }
+}

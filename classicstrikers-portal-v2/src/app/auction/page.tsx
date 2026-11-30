@@ -46,7 +46,7 @@ async function AuctionBody() {
               ["In the pool", pool.length],
             ].map(([label, value]) => (
               <div key={label} className="border-r border-foreground/10 p-4 last:border-r-0 md:border-r-0 md:border-b md:last:border-b-0">
-                <dt className="text-[0.65rem] tracking-[0.18em] text-muted-foreground uppercase">{label}</dt>
+                <dt className="text-xs tracking-[0.18em] text-muted-foreground uppercase">{label}</dt>
                 <dd className="font-display text-3xl tabular-nums">{value}</dd>
               </div>
             ))}

@@ -30,7 +30,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
     const active = await sql<{ n: number | string }>(`select count(*)::int as n from registrations where status in ('registered', 'sold')`);
     const next = Number(active[0]?.n ?? 0) >= settings.maxPlayers ? "waitlist" : "registered";
     await sql(`update registrations set status = $1 where id = $2`, [next, row.id]);
-    return redirectTo(request, `${home}?notice=saved`);
+    return redirectTo(request, `${home}?notice=rejoined`);
   }
   if (intent !== "edit") return redirectTo(request, `${home}?notice=invalid`);
 

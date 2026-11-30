@@ -2,6 +2,7 @@ import { DatabaseBackup, Monitor, Undo2 } from "lucide-react";
 import { selectClass, TextField } from "@/components/field";
 import { PlayerPhoto } from "@/components/player-photo";
 import { Stats } from "@/components/player-card";
+import { LotTimer } from "@/components/lot-timer";
 import { Button } from "@/components/ui/button";
 import { rs } from "@/lib/content";
 import { oversText, type AdminPlayer, type Board, type BidItem, type HistoryItem, type MediaItem, type Series, type Settings, type StatRow } from "@/lib/data";
@@ -9,6 +10,7 @@ import { oversText, type AdminPlayer, type Board, type BidItem, type HistoryItem
 export function AuctionTab({ board, pool, series, basePrice, bids, settings }: { board: Board; pool: AdminPlayer[]; series: Series; basePrice: number; bids: BidItem[]; settings: Settings }) {
   const current = board.player;
   const bid = Math.max(board.bid, basePrice);
+  const canUndo = current != null && bids.find((item) => item.playerName === current.fullName)?.kind === "bid";
   return (
     <div className="grid gap-6">
       <section className="flex flex-wrap items-center justify-between gap-3 border border-foreground/15 bg-card p-4">
@@ -19,6 +21,20 @@ export function AuctionTab({ board, pool, series, basePrice, bids, settings }: {
           <Monitor className="size-4" aria-hidden="true" /> Open the board screen
         </a>
       </section>
+
+      <form action="/api/desk/auction" method="post" className="flex flex-wrap items-end gap-3 border border-foreground/15 bg-card p-4">
+        <input type="hidden" name="intent" value="timer_seconds" />
+        <label className="grid gap-1 text-sm">
+          Bid timer for each player (seconds, 0 turns it off)
+          <input name="seconds" inputMode="numeric" defaultValue={board.timerSeconds} className={`${selectClass} w-32`} />
+        </label>
+        <Button type="submit" variant="outline" className="h-12 bg-card md:h-10">
+          Save timer
+        </Button>
+        <p className="w-full text-xs text-muted-foreground">
+          The timer starts when a player goes on the block and restarts on every new bid. It is shown on the board screen. It never sells a player by itself, the desk decides.
+        </p>
+      </form>
 
       {current ? (
         <section className="grid gap-5 border border-foreground bg-card p-4 md:grid-cols-[10rem_1fr]">
@@ -34,6 +50,28 @@ export function AuctionTab({ board, pool, series, basePrice, bids, settings }: {
               </div>
             </div>
             <p className="font-display text-5xl text-primary">{rs(bid)}</p>
+            {board.timer ? (
+              <div className="grid gap-3 border border-foreground/15 bg-background p-3">
+                <LotTimer remainingMs={board.timer.remainingMs} totalMs={board.timer.totalMs} size="desk" />
+                <form action="/api/desk/auction" method="post" className="flex flex-wrap gap-2">
+                  <Button type="submit" name="intent" value="timer_add" variant="outline" className="h-11 bg-card">
+                    +10 seconds
+                  </Button>
+                  <Button type="submit" name="intent" value="timer_restart" variant="outline" className="h-11 bg-card">
+                    Restart timer
+                  </Button>
+                  <Button type="submit" name="intent" value="timer_stop" variant="outline" className="h-11 bg-card">
+                    Stop timer
+                  </Button>
+                </form>
+              </div>
+            ) : (
+              <form action="/api/desk/auction" method="post">
+                <Button type="submit" name="intent" value="timer_restart" variant="outline" className="h-11 bg-card">
+                  Start the bid timer
+                </Button>
+              </form>
+            )}
             <form action="/api/desk/auction" method="post" className="flex flex-wrap items-end gap-2">
               <input type="hidden" name="intent" value="bid" />
               {[10, 20, 50].map((step) => (
@@ -49,6 +87,14 @@ export function AuctionTab({ board, pool, series, basePrice, bids, settings }: {
                 Set bid
               </Button>
             </form>
+            {canUndo ? (
+              <form action="/api/desk/auction" method="post">
+                <input type="hidden" name="intent" value="undo_bid" />
+                <Button type="submit" variant="outline" className="h-11 bg-card">
+                  Undo last bid
+                </Button>
+              </form>
+            ) : null}
             <form action="/api/desk/auction" method="post" className="flex flex-wrap gap-2">
               <input type="hidden" name="intent" value="sold" />
               {series.sides.map((side) => (
@@ -108,7 +154,7 @@ export function AuctionTab({ board, pool, series, basePrice, bids, settings }: {
             <h2 className="font-serif text-xl">{side.name}</h2>
             <p className="mt-1 text-sm">
               {side.players.length}
-              {settings.maxSquad > 0 ? ` of ${settings.maxSquad}` : ""} players · {rs(side.spent)} spent
+              {settings.maxSquad > 0 ? ` of ${settings.maxSquad}` : ""} {side.players.length === 1 && settings.maxSquad === 0 ? "player" : "players"} · {rs(side.spent)} spent
               {settings.maxPurse > 0 ? ` · ${rs(Math.max(0, settings.maxPurse - side.spent))} left` : ""}
             </p>
           </div>

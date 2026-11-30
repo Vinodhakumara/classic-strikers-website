@@ -1,7 +1,7 @@
 import { CheckCircle2 } from "lucide-react";
 import { Suspense } from "react";
 import { ClubLink, Frame, Opening, PageHero } from "@/components/frame";
-import { CopyLink, WhatsAppShare } from "@/components/share";
+import { CopyLink, FullLink, WhatsAppShare } from "@/components/share";
 import { getPlayerByToken } from "@/lib/data";
 import { tokenOk } from "@/lib/registration";
 
@@ -46,7 +46,9 @@ async function DoneBody({ searchParams }: { searchParams: Params }) {
             <p className="text-sm text-muted-foreground">
               It is the only way to change your details, replace your photo or withdraw. Anyone with the link can edit your entry, so keep it to yourself.
             </p>
-            <p className="break-all border border-foreground/15 bg-card px-3 py-2 font-mono text-sm">{manage}</p>
+            <p className="break-all border border-foreground/15 bg-card px-3 py-2 font-mono text-sm">
+              <FullLink path={manage} />
+            </p>
             <div className="flex flex-wrap gap-2">
               <CopyLink path={manage} label="Copy my link" />
               <ClubLink href={manage} tone="ghost">
@@ -56,7 +58,10 @@ async function DoneBody({ searchParams }: { searchParams: Params }) {
           </div>
         </div>
         <div className="flex flex-wrap gap-3">
-          <ClubLink href="/players">See registered players</ClubLink>
+          <ClubLink href="/register">Register another player</ClubLink>
+          <ClubLink href="/players" tone="ghost">
+            See registered players
+          </ClubLink>
           <WhatsAppShare path="/register" text="Register for the Classic Strikers tournament:" label="Invite a friend on WhatsApp" />
         </div>
       </Frame>

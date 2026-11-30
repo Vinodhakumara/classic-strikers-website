@@ -20,7 +20,10 @@ export function originOk(request: Request): boolean {
   }
 }
 
-export function redirectTo(_request: Request, path: string) {
+export function redirectTo(request: Request, path: string) {
+  if (request.headers.get("x-requested-with") === "fetch") {
+    return NextResponse.json({ location: path }, { headers: { "cache-control": "no-store" } });
+  }
   return new NextResponse(null, { status: 303, headers: { location: path, "cache-control": "no-store" } });
 }
 
