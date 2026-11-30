@@ -59,6 +59,12 @@ export function decimal(raw: string, min: number, max: number): number | null | 
   return value >= min && value <= max ? value : undefined;
 }
 
+export function normalizeProfileUrl(raw: string): string {
+  const value = raw.trim();
+  if (value === "" || /^[a-z][a-z0-9+.-]*:/i.test(value)) return value;
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(value) ? `https://${value}` : value;
+}
+
 export function validProfileUrl(raw: string): boolean {
   if (raw === "") return true;
   if (raw.length > 200) return false;
@@ -67,7 +73,7 @@ export function validProfileUrl(raw: string): boolean {
     const host = url.hostname.toLowerCase();
     return (
       url.protocol === "https:" &&
-      (host === "cricheroes.com" || host.endsWith(".cricheroes.com") || host === "cricheroes.in" || host.endsWith(".cricheroes.in"))
+      ["cricheroes.com", "cricheroes.in", "chshare.link"].some((domain) => host === domain || host.endsWith(`.${domain}`))
     );
   } catch {
     return false;

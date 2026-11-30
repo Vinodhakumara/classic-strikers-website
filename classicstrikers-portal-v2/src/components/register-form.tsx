@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Loader2 } from "lucide-react";
+import { Loader2, XCircle } from "lucide-react";
 import { createContext, useContext, useRef, useState } from "react";
 import { noticeText } from "@/components/flash";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,8 @@ const stepFor: Record<string, number> = {
   photo: 0,
   invalid: 0,
   profile_taken: 2,
+  profile: 2,
+  stats: 2,
   rules: 3,
   consent: 3,
 };
@@ -70,7 +72,13 @@ export function RegisterForm({ action, children, className }: { action: string; 
       failure = "Could not reach the server. Check your internet connection and press submit again. Your answers are still here.";
     }
     busy.current = false;
-    if (failure) setTimeout(() => document.getElementById("register-error")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+    if (failure) {
+      setTimeout(() => {
+        const box = document.getElementById("register-error");
+        box?.scrollIntoView({ behavior: "smooth", block: "center" });
+        box?.focus({ preventScroll: true });
+      }, 50);
+    }
     setState((current) => ({
       pending: false,
       error: failure,
@@ -91,10 +99,20 @@ export function SubmitError() {
   const { error } = useRegisterForm();
   if (!error) return null;
   return (
-    <p id="register-error" role="alert" className="flex scroll-mt-4 items-start gap-2 border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
-      <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
-      <span>{error}</span>
-    </p>
+    <div
+      key={error}
+      id="register-error"
+      role="alert"
+      tabIndex={-1}
+      className="notice-shake sticky top-2 z-30 flex scroll-mt-4 items-start gap-3 border-2 border-destructive bg-destructive px-4 py-4 text-base text-white shadow-xl outline-none dark:text-[#1c1412]"
+    >
+      <XCircle className="mt-0.5 size-7 shrink-0" aria-hidden="true" />
+      <div className="grid gap-1">
+        <p className="text-lg font-bold">Registration not sent</p>
+        <p className="font-medium">{error}</p>
+        <p className="text-sm opacity-90">Nothing was saved yet. Fix this and press submit again.</p>
+      </div>
+    </div>
   );
 }
 

@@ -27,7 +27,7 @@ export function TextField({
   defaultValue?: string;
   placeholder?: string;
   autoComplete?: string;
-  inputMode?: "text" | "tel" | "email" | "numeric" | "decimal";
+  inputMode?: "text" | "tel" | "email" | "numeric" | "decimal" | "url";
   maxLength?: number;
 }) {
   const fieldId = id ?? name;

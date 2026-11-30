@@ -1,3 +1,5 @@
+import { Linkified } from "@/components/linkified";
+
 export function Prose({ text, className }: { text: string; className?: string }) {
   const parts = text
     .split(/\n\s*\n/)
@@ -10,7 +12,7 @@ export function Prose({ text, className }: { text: string; className?: string })
           {part.split("\n").map((line, index) => (
             <span key={`${partIndex}-${index}`}>
               {index > 0 ? <br /> : null}
-              {line}
+              <Linkified text={line} />
             </span>
           ))}
         </p>
@@ -29,7 +31,9 @@ export function StepList({ text }: { text: string }) {
       {lines.map((line, index) => (
         <li key={index} className="grid grid-cols-[2rem_1fr] gap-3">
           <span className="font-display text-2xl leading-none text-primary">{index + 1}</span>
-          <span className="font-serif text-lg leading-snug">{line}</span>
+          <span className="font-serif text-lg leading-snug">
+            <Linkified text={line} />
+          </span>
         </li>
       ))}
     </ol>

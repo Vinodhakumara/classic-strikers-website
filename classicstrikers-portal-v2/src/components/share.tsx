@@ -14,7 +14,12 @@ const noopSubscribe = () => () => {};
 
 export function FullLink({ path }: { path: string }) {
   const origin = useSyncExternalStore(noopSubscribe, () => window.location.origin, () => "");
-  return <>{`${origin}${path}`}</>;
+  const href = `${origin}${path}`;
+  return (
+    <a href={href} className="underline underline-offset-4">
+      {href}
+    </a>
+  );
 }
 
 export function CopyLink({ path, label = "Copy link" }: { path: string; label?: string }) {

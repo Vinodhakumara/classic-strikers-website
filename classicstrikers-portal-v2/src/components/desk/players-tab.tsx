@@ -4,6 +4,7 @@ import { selectClass } from "@/components/field";
 import { PlayerFields } from "@/components/player-fields";
 import { PlayerPhoto } from "@/components/player-photo";
 import { Stats } from "@/components/player-card";
+import { Linkified } from "@/components/linkified";
 import { SelectAll } from "@/components/desk/select-all";
 import { Button } from "@/components/ui/button";
 import { ROLES, rs } from "@/lib/content";
@@ -161,7 +162,19 @@ export function PlayersTab({
             {player.createdOn ? ` · ${player.createdOn}` : ""}
             {player.rulesAccepted ? " · rules accepted" : ""}
           </p>
-          {player.notes ? <p className="mt-2 text-sm">{player.notes}</p> : null}
+          {player.stats.profile ? (
+            <p className="mt-2 text-sm">
+              CricHeroes:{" "}
+              <a href={player.stats.profile} target="_blank" rel="noopener noreferrer nofollow" className="break-all underline underline-offset-4">
+                {player.stats.profile}
+              </a>
+            </p>
+          ) : null}
+          {player.notes ? (
+            <p className="mt-2 text-sm">
+              <Linkified text={player.notes} />
+            </p>
+          ) : null}
           {player.teamId ? (
             <p className="mt-2 text-sm">
               On {series.sides.find((side) => side.id === player.teamId)?.name ?? "a group"}
@@ -214,7 +227,10 @@ export function PlayersTab({
           </div>
           {player.editToken ? (
             <p className="mt-3 text-xs text-muted-foreground">
-              Player&apos;s own edit link: <span className="font-mono break-all">/me/{player.editToken}</span>
+              Player&apos;s own edit link:{" "}
+              <Link href={`/me/${player.editToken}`} className="inline-block py-2 font-mono break-all underline underline-offset-4">
+                /me/{player.editToken}
+              </Link>
             </p>
           ) : null}
           <details className="mt-3 border border-foreground/10 px-3 py-2">
