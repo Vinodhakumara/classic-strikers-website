@@ -13,7 +13,7 @@ const tones = {
   primary: "bg-primary text-primary-foreground hover:bg-primary/90",
   ink: "bg-foreground text-background hover:bg-foreground/85",
   ghost: "border border-foreground/25 bg-card text-foreground hover:bg-muted",
-  light: "bg-[#f7f1e6] text-[#2a0e13] hover:bg-white",
+  light: "bg-[#f7f1e6] text-(--hero-a) hover:bg-white",
   outlineLight: "border border-[#f7f1e6]/50 text-[#f7f1e6] hover:bg-[#f7f1e6]/10",
 };
 
@@ -42,7 +42,7 @@ export function PageHero({ eyebrow, title, lede }: { eyebrow: string; title: str
   return (
     <section className="hero-surface">
       <Frame className="py-10 sm:py-14">
-        <p className="text-xs tracking-[0.28em] text-[#e9b8c1] uppercase">{eyebrow}</p>
+        <p className="text-xs tracking-[0.28em] text-(--hero-accent) uppercase">{eyebrow}</p>
         <h1 className="mt-3 max-w-3xl font-serif text-4xl leading-tight sm:text-5xl">{title}</h1>
         {lede ? <p className="mt-4 max-w-2xl font-serif text-xl leading-snug text-[#f7f1e6]/85">{lede}</p> : null}
       </Frame>

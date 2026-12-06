@@ -3,6 +3,8 @@ import { logAction } from "@/lib/audit";
 import { sql } from "@/lib/db";
 
 const TABLES: [string, string][] = [
+  ["tournaments", `select * from tournaments order by created_at`],
+  ["tournament_settings", `select * from tournament_settings order by tournament_id, key`],
   ["settings", `select key, value from settings where key <> 'admin_password_hash' order by key`],
   ["teams", `select * from teams order by id`],
   ["blocks", `select * from blocks order by sort`],
@@ -11,6 +13,9 @@ const TABLES: [string, string][] = [
   ["registrations", `select * from registrations order by created_at`],
   ["matches", `select * from matches order by sort, created_at`],
   ["match_stats", `select * from match_stats`],
+  ["auctions", `select * from auctions order by created_at`],
+  ["csp_entries", `select * from csp_entries order by id`],
+  ["auction_groups", `select * from auction_groups order by tournament_id, sort`],
   ["auction_bids", `select * from auction_bids order by id`],
   ["audit_log", `select id, at, action, detail from audit_log order by id`],
   ["media", `select id, kind, title, link, mime, sort, published, created_at from media order by created_at`],

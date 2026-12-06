@@ -2,7 +2,7 @@
 
 import { ChevronDown, Menu, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { cn } from "cn";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -10,18 +10,22 @@ import { ThemeToggle } from "@/components/theme-toggle";
 export type NavItem = { href: string; label: string };
 export type NavGroup = { label: string; href?: string; items?: NavItem[] };
 
+const noopSubscribe = () => () => {};
+
 function isCurrent(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export function NavLinks({ groups, registerOpen }: { groups: NavGroup[]; registerOpen: boolean }) {
-  const pathname = usePathname();
+  const livePath = usePathname();
+  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const pathname = hydrated ? livePath : "";
   const [open, setOpen] = useState(false);
   const [dropdown, setDropdown] = useState<string | null>(null);
-  const [lastPath, setLastPath] = useState(pathname);
+  const [lastPath, setLastPath] = useState(livePath);
   const root = useRef<HTMLDivElement>(null);
-  if (lastPath !== pathname) {
-    setLastPath(pathname);
+  if (lastPath !== livePath) {
+    setLastPath(livePath);
     setOpen(false);
     setDropdown(null);
   }
@@ -55,7 +59,7 @@ export function NavLinks({ groups, registerOpen }: { groups: NavGroup[]; registe
         <ThemeToggle />
         <button
           type="button"
-          className="flex h-10 items-center gap-2 border border-foreground/25 bg-card px-3 text-sm font-medium md:hidden"
+          className="flex h-11 items-center gap-2 border border-foreground/25 bg-card px-3 text-sm font-medium md:hidden"
           aria-expanded={open}
           aria-controls="club-menu"
           onClick={() => setOpen((value) => !value)}
@@ -75,7 +79,7 @@ export function NavLinks({ groups, registerOpen }: { groups: NavGroup[]; registe
         {groups.map((group) => {
           const current = group.href ? isCurrent(pathname, group.href) : (group.items ?? []).some((item) => isCurrent(pathname, item.href));
           const base = cn(
-            "py-2 text-base tracking-wide md:py-0 md:text-sm",
+            "flex min-h-11 items-center text-base tracking-wide md:min-h-0 md:py-0 md:text-sm",
             current ? "text-primary underline decoration-2 underline-offset-8" : "hover:text-primary",
           );
           if (!group.items) {
@@ -111,7 +115,7 @@ export function NavLinks({ groups, registerOpen }: { groups: NavGroup[]; registe
                       href={item.href}
                       aria-current={isCurrent(pathname, item.href) ? "page" : undefined}
                       className={cn(
-                        "block py-2 pl-3 text-base md:px-3 md:text-sm md:hover:bg-muted",
+                        "flex min-h-11 items-center pl-3 text-base md:min-h-0 md:px-3 md:py-2 md:text-sm md:hover:bg-muted",
                         isCurrent(pathname, item.href) ? "text-primary" : "hover:text-primary",
                       )}
                     >
@@ -123,6 +127,19 @@ export function NavLinks({ groups, registerOpen }: { groups: NavGroup[]; registe
             </div>
           );
         })}
+        <div className="mt-2 grid gap-2 border-t border-foreground/15 pt-3 md:hidden">
+          {registerOpen ? (
+            <Link
+              href="/register"
+              className="flex h-12 items-center justify-center bg-primary text-base font-semibold tracking-wide text-primary-foreground"
+            >
+              Register as a player
+            </Link>
+          ) : null}
+          <Link href="/desk" className="flex min-h-11 items-center text-base text-muted-foreground">
+            Club desk
+          </Link>
+        </div>
       </nav>
     </div>
   );

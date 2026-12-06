@@ -77,6 +77,12 @@
   --radius: 0.25rem;
   --group-1: #b8921a;
   --group-2: #7d8794;
+  --hero-a: #2a0e13;
+  --hero-b: #3a1019;
+  --hero-c: #1a090c;
+  --hero-glow-a: rgba(168, 48, 70, 0.55);
+  --hero-glow-b: rgba(110, 27, 42, 0.5);
+  --hero-accent: #e9b8c1;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -138,12 +144,8 @@
     @apply bg-background text-foreground;
   }
   ::selection {
-    background: #6e1b2a;
-    color: #f7f1e6;
-  }
-  html.dark ::selection {
-    background: #d4677c;
-    color: #1a0b0e;
+    background: var(--primary);
+    color: var(--primary-foreground);
   }
 }
 .hero-surface {
@@ -151,9 +153,9 @@
   isolation: isolate;
   color: #f7f1e6;
   background:
-    radial-gradient(52rem 28rem at 88% 8%, rgba(168, 48, 70, 0.55), transparent 62%),
-    radial-gradient(40rem 22rem at 0% 100%, rgba(110, 27, 42, 0.5), transparent 60%),
-    linear-gradient(135deg, #2a0e13 0%, #3a1019 52%, #1a090c 100%);
+    radial-gradient(52rem 28rem at 88% 8%, var(--hero-glow-a), transparent 62%),
+    radial-gradient(40rem 22rem at 0% 100%, var(--hero-glow-b), transparent 60%),
+    linear-gradient(135deg, var(--hero-a) 0%, var(--hero-b) 52%, var(--hero-c) 100%);
 }
 
 .hero-surface::after {
@@ -226,6 +228,74 @@
   .sold-overlay,
   .sold-stamp,
   .skeleton {
+    animation: none;
+  }
+}
+
+@media print {
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .hero-surface {
+    background: #fff !important;
+    color: #000 !important;
+    background-image: none !important;
+  }
+  .hero-surface * {
+    color: #000 !important;
+  }
+  main section {
+    break-inside: avoid;
+  }
+}
+
+@keyframes notice-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+.notice-shake {
+  animation: notice-shake 0.5s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice-shake {
+    animation: none;
+  }
+}
+
+@keyframes stamp-in {
+  0% { opacity: 0; transform: scale(2.4) rotate(var(--stamp-tilt, -10deg)); }
+  60% { opacity: 1; transform: scale(0.94) rotate(var(--stamp-tilt, -10deg)); }
+  100% { opacity: 1; transform: scale(1) rotate(var(--stamp-tilt, -10deg)); }
+}
+
+.stamp {
+  transform: rotate(var(--stamp-tilt, -10deg));
+  animation: stamp-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@keyframes alert-in {
+  0% { opacity: 0; transform: scale(0.85); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.alert-card {
+  animation: alert-in 0.3s ease-out both;
+}
+
+@keyframes alert-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp,
+  .alert-card {
     animation: none;
   }
 }

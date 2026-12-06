@@ -104,7 +104,7 @@ export function PlayerSections({ prefix, player }: { prefix: string; player?: De
       </Section>,
 
       <Section key="3" step="3" title="CricHeroes stats" hint="Copy these from your CricHeroes profile. Leave a box empty if it does not apply to you.">
-        <TextField id={`${prefix}-profile`} label="CricHeroes profile link (optional)" name="ch_profile" type="url" defaultValue={s?.profile} placeholder="https://cricheroes.com/player-profile/..." maxLength={200} />
+        <TextField id={`${prefix}-profile`} label="CricHeroes profile link (optional)" name="ch_profile" inputMode="url" autoComplete="off" defaultValue={s?.profile} placeholder="https://chshare.link/player/..." maxLength={200} />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <TextField id={`${prefix}-matches`} label="Matches" name="ch_matches" defaultValue={text(s?.matches)} inputMode="numeric" maxLength={5} />
           <TextField id={`${prefix}-runs`} label="Runs" name="ch_runs" defaultValue={text(s?.runs)} inputMode="numeric" maxLength={6} />

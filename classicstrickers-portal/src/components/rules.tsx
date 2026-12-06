@@ -1,3 +1,5 @@
+import { Linkified } from "@/components/linkified";
+
 export function RuleList({ text }: { text: string }) {
   const lines = text
     .split("\n")
@@ -10,7 +12,9 @@ export function RuleList({ text }: { text: string }) {
           <span className="mt-0.5 flex size-8 items-center justify-center rounded-full bg-primary/10 font-display text-sm text-primary">
             {index + 1}
           </span>
-          <span className="font-serif text-lg leading-snug">{line}</span>
+          <span className="font-serif text-lg leading-snug">
+            <Linkified text={line} />
+          </span>
         </li>
       ))}
     </ol>

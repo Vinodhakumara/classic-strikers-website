@@ -1,0 +1,45 @@
+import { Suspense } from "react";
+import { ClubLink, Frame, Opening, PageHero } from "@/components/frame";
+import { RosterBrowser } from "@/components/roster-browser";
+import { rs } from "@/lib/content";
+import { getRoster, getSeries, getSettings } from "@/lib/data";
+
+export const metadata = { title: "Registered players" };
+
+export default function PlayersPage() {
+  return (
+    <Suspense fallback={<Opening label="Players" />}>
+      <PlayersBody />
+    </Suspense>
+  );
+}
+
+async function PlayersBody() {
+  const [settings, roster, series] = await Promise.all([getSettings(), getRoster(), getSeries()]);
+  const placed = roster.filter((player) => player.status === "sold").length;
+
+  return (
+    <>
+      <PageHero
+        eyebrow={settings.seasonName}
+        title="Registered players"
+        lede={`${roster.length} registered${placed > 0 ? `, ${placed} placed in a group` : ""}. Auction base price ${rs(settings.basePrice)}.`}
+      />
+      <Frame className="grid gap-8 py-10">
+        {!settings.rosterPublic ? (
+          <p className="font-serif text-xl">The desk has not published the player list yet. Check back soon.</p>
+        ) : roster.length === 0 ? (
+          <div className="grid justify-items-start gap-4">
+            <p className="font-serif text-xl">Nobody has registered yet. Be the first on the list.</p>
+            {settings.registrationOpen ? <ClubLink href="/register">Register as a player</ClubLink> : null}
+          </div>
+        ) : (
+          <>
+            <RosterBrowser players={roster} groups={series.sides.map((side) => ({ id: side.id, name: side.name }))} />
+            <p className="text-sm text-muted-foreground">Mobile numbers and email addresses stay with the club desk.</p>
+          </>
+        )}
+      </Frame>
+    </>
+  );
+}

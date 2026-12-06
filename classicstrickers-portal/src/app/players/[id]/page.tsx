@@ -5,8 +5,9 @@ import { Bars } from "@/components/bars";
 import { PlayerPhoto } from "@/components/player-photo";
 import { Stats } from "@/components/player-card";
 import { CopyLink, WhatsAppShare } from "@/components/share";
-import { idOk, rs } from "@/lib/content";
-import { getPlayerById, getPlayerMatchStats, getSeries, getSettings, oversText } from "@/lib/data";
+import { idOk, csp } from "@/lib/content";
+import { CspCard } from "@/components/csp-card";
+import { getCspBalanceOf, getPlayerById, getPlayerMatchStats, getSeries, getSettings, oversText } from "@/lib/data";
 
 export const metadata = { title: "Player" };
 
@@ -21,9 +22,11 @@ export default function PlayerPage({ params }: { params: Promise<{ id: string }>
 async function PlayerBody({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!idOk(id)) notFound();
-  const [settings, player, series] = await Promise.all([getSettings(), getPlayerById(id), getSeries()]);
-  if (!player || !settings.rosterPublic) notFound();
-  const rows = await getPlayerMatchStats(id);
+  const player = await getPlayerById(id);
+  if (!player) notFound();
+  const [settings, series] = await Promise.all([getSettings(player.tournamentId), getSeries(player.tournamentId)]);
+  if (!settings.rosterPublic) notFound();
+  const [rows, balance] = await Promise.all([getPlayerMatchStats(id), getCspBalanceOf(id)]);
   const group = series.sides.find((side) => side.id === player.teamId)?.name;
   const total = rows.reduce(
     (sum, row) => ({ runs: sum.runs + row.runs, balls: sum.balls + row.balls, wickets: sum.wickets + row.wickets, conceded: sum.conceded + row.runsConceded, bowled: sum.bowled + row.ballsBowled }),
@@ -44,10 +47,11 @@ async function PlayerBody({ params }: { params: Promise<{ id: string }> }) {
           {group ? (
             <p className="mt-3 inline-block bg-primary px-3 py-1 text-sm tracking-[0.1em] text-primary-foreground uppercase">
               {group}
-              {player.auctionPrice != null ? ` · ${rs(player.auctionPrice)}` : ""}
+              {player.auctionPrice != null ? ` · ${csp(player.auctionPrice)}` : ""}
             </p>
           ) : null}
         </div>
+        <CspCard balance={balance ?? 0} />
         <section className="border border-foreground/15 bg-card p-4">
           <h2 className="font-serif text-2xl">CricHeroes stats</h2>
           <div className="mt-3">

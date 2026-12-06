@@ -1,9 +1,11 @@
+import { ThemeStyle } from "@/components/theme-style";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Oswald, Source_Sans_3, Source_Serif_4 } from "next/font/google";
 import { Suspense } from "react";
 import { HeaderFallback, SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { AuctionAlerts } from "@/components/auction-alerts";
 import { StickyRegister } from "@/components/sticky-register";
 import { themeScript } from "@/components/theme-toggle";
 import "./globals.css";
@@ -39,7 +41,7 @@ const baseMetadata: Metadata = {
     template: "%s · Classic Strikers",
   },
   description:
-    "Classic Strikers club tournament. Register as a player, join the auction from a Rs. 50 base price, and play for your group. The group with the most wins takes the tournament.",
+    "Classic Strikers club tournament. Register as a player, join the auction from a 500 CSP base price, and play for your group. The group with the most wins takes the tournament.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -52,25 +54,35 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="flex min-h-full flex-col">
+      <body className="flex min-h-full flex-col" suppressHydrationWarning>
+        <Suspense fallback={null}>
+          <ThemeStyle />
+        </Suspense>
         <a
           href="#content"
           className="absolute top-3 left-3 -translate-y-24 bg-card px-3 py-2 text-sm focus:translate-y-0"
         >
           Skip to content
         </a>
-        <Suspense fallback={<HeaderFallback />}>
-          <SiteHeader />
+        <div className="print:hidden">
+          <Suspense fallback={<HeaderFallback />}>
+            <SiteHeader />
+          </Suspense>
+        </div>
+        <Suspense fallback={null}>
+          <AuctionAlerts />
         </Suspense>
         <main id="content" className="flex-1">
           {children}
         </main>
-        <Suspense fallback={<div className="h-24" />}>
-          <SiteFooter />
-        </Suspense>
-        <Suspense fallback={null}>
-          <StickyRegister />
-        </Suspense>
+        <div className="print:hidden">
+          <Suspense fallback={<div className="h-24" />}>
+            <SiteFooter />
+          </Suspense>
+          <Suspense fallback={null}>
+            <StickyRegister />
+          </Suspense>
+        </div>
       </body>
     </html>
   );

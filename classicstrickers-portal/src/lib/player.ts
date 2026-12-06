@@ -4,6 +4,7 @@ import {
   BOWLING,
   ROLES,
   decimal,
+  normalizeProfileUrl,
   oneOf,
   validName,
   validProfileUrl,
@@ -52,7 +53,7 @@ export function readPlayer(form: FormData): PlayerResult {
   const bowling = text(form, "bowling");
   const area = text(form, "area");
   const notes = text(form, "notes");
-  const profile = text(form, "ch_profile");
+  const profile = normalizeProfileUrl(text(form, "ch_profile"));
   const highScore = text(form, "ch_high_score");
   const bestBowling = text(form, "ch_best_bowling");
 
@@ -69,8 +70,8 @@ export function readPlayer(form: FormData): PlayerResult {
   if (area.length > 80 || notes.length > 400) return bad("invalid");
   if (!oneOf(role, ROLES) || !oneOf(batting, BATTING) || !oneOf(battingOrder, BATTING_ORDER)) return bad("invalid");
   if (bowling !== "" && !oneOf(bowling, BOWLING)) return bad("invalid");
-  if (!validProfileUrl(profile)) return bad("invalid");
-  if (!validScoreText(highScore) || !/^[0-9/ -]{0,10}$/.test(bestBowling)) return bad("invalid");
+  if (!validProfileUrl(profile)) return bad("profile");
+  if (!validScoreText(highScore) || !/^[0-9/ -]{0,10}$/.test(bestBowling)) return bad("stats");
   if (
     matches === undefined ||
     runs === undefined ||
@@ -79,7 +80,7 @@ export function readPlayer(form: FormData): PlayerResult {
     strikeRate === undefined ||
     economy === undefined
   ) {
-    return bad("invalid");
+    return bad("stats");
   }
 
   return {

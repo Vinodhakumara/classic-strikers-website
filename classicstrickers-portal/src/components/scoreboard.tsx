@@ -1,3 +1,4 @@
+import { TeamLogo } from "@/components/team-logo";
 import { groupColor } from "@/components/player-card";
 import { formatDateOnly } from "@/lib/content";
 import type { MatchItem, Series } from "@/lib/data";
@@ -37,15 +38,18 @@ export function Scoreboard({
             style={{ borderTop: `8px solid ${groupColor(side.id)}` }}
           >
             {leader === side.id ? (
-              <span className="absolute top-3 right-3 bg-[#1c1412] px-2 py-1 text-[0.6rem] tracking-[0.2em] text-[#f7f1e6] uppercase">Leading</span>
+              <span className="absolute top-3 right-3 bg-[#1c1412] px-2 py-1 text-xs tracking-[0.2em] text-[#f7f1e6] uppercase">Leading</span>
             ) : null}
-            <h3 className="font-serif text-2xl">{side.name}</h3>
+            <div className="flex items-center gap-3">
+              <TeamLogo id={side.logoId} name={side.name} className="size-12 border border-foreground/15 bg-muted" />
+              <h3 className="font-serif text-2xl">{side.name}</h3>
+            </div>
             {side.note ? <p className="text-sm text-muted-foreground">{side.note}</p> : null}
             <p className="mt-3 font-display text-7xl leading-none tabular-nums">{side.wins}</p>
             <p className="mt-1 text-xs tracking-[0.18em] text-muted-foreground uppercase">{side.wins === 1 ? "win" : "wins"}</p>
             {placed?.[side.id] ? (
               <p className="mt-3 text-sm text-muted-foreground">
-                {placed[side.id].count} placed · Rs. {placed[side.id].spent.toLocaleString("en-IN")} spent
+                {placed[side.id].count} placed · {placed[side.id].spent.toLocaleString("en-IN")} CSP spent
               </p>
             ) : null}
           </div>
@@ -56,7 +60,7 @@ export function Scoreboard({
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           {last ? (
             <div className="border border-foreground/15 bg-card p-3">
-              <dt className="text-[0.65rem] tracking-[0.18em] text-muted-foreground uppercase">Last result</dt>
+              <dt className="text-xs tracking-[0.18em] text-muted-foreground uppercase">Last result</dt>
               <dd className="mt-1 font-serif text-lg">
                 {last.label}:{" "}
                 {last.winnerTeamId === 1 ? `${series.sides[0].name} won` : last.winnerTeamId === 2 ? `${series.sides[1].name} won` : "level"}
@@ -65,7 +69,7 @@ export function Scoreboard({
           ) : null}
           {next ? (
             <div className="border border-foreground/15 bg-card p-3">
-              <dt className="text-[0.65rem] tracking-[0.18em] text-muted-foreground uppercase">Next match</dt>
+              <dt className="text-xs tracking-[0.18em] text-muted-foreground uppercase">Next match</dt>
               <dd className="mt-1 font-serif text-lg">
                 {next.label}
                 {next.playedOn ? ` · ${formatDateOnly(next.playedOn)}` : ""}

@@ -67,7 +67,7 @@ export function PhotoInput({
             <Camera className="size-8 text-muted-foreground" aria-hidden="true" />
           )}
         </div>
-        <div className="grid gap-1.5 text-sm">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-1.5 text-sm">
           <input
             id={id}
             type="file"
@@ -75,7 +75,7 @@ export function PhotoInput({
             accept="image/jpeg,image/png,image/webp"
             required={required}
             onChange={onChange}
-            className="max-w-full text-sm file:mr-3 file:h-10 file:border file:border-foreground/25 file:bg-card file:px-3 file:text-sm"
+            className="w-full min-w-0 max-w-full text-sm file:mr-3 file:h-10 file:border file:border-foreground/25 file:bg-card file:px-3 file:text-sm"
           />
           <p className="text-muted-foreground">
             A clear, front-facing photo with good light. It is cropped to portrait and shown with your name at the auction.

@@ -1,13 +1,23 @@
 import Link from "next/link";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { ImagePick } from "@/components/desk/image-pick";
+import { KeepAwake } from "@/components/keep-awake";
+import { KeepPlace, StickyNotice } from "@/components/desk/keep-place";
 import { AreaField, selectClass, TextField } from "@/components/field";
 import { Flash } from "@/components/flash";
 import { Frame } from "@/components/frame";
 import { Button } from "@/components/ui/button";
-import { AuctionTab, HistoryTab, MatchStatsPanel, MediaTab, SecurityTab } from "@/components/desk/tabs-extra";
+import { AuctionTab, TournamentsTab, HistoryTab, MatchStatsPanel, MediaTab, SecurityTab } from "@/components/desk/tabs-extra";
+import { PointsTab } from "@/components/desk/points-tab";
+import { ThemeTab } from "@/components/desk/theme-tab";
 import { PlayersTab, type PlayerQuery } from "@/components/desk/players-tab";
 import { BLOCK_LABELS, BLOCK_SLOTS } from "@/lib/content";
 import type {
   AdminPlayer,
+  AuctionGroup,
+  CspPerson,
+  AuctionSummary,
+  TournamentSummary,
   Board,
   BidItem,
   BlockMap,
@@ -19,12 +29,16 @@ import type {
   NewsItem,
   Series,
   Settings,
+  Theme,
 } from "@/lib/data";
 
 const tabs = [
+  ["tournaments", "Tournaments"],
   ["season", "Season"],
   ["players", "Players"],
   ["auction", "Auction"],
+  ["points", "CSP points"],
+  ["theme", "Theme"],
   ["matches", "Matches"],
   ["news", "News"],
   ["pages", "More pages"],
@@ -51,6 +65,12 @@ export function DeskView({
   sponsors,
   board,
   bids,
+  auctions,
+  groups,
+  people,
+  theme,
+  tournaments,
+  managedId,
 }: {
   tab: string;
   notice?: string;
@@ -69,8 +89,16 @@ export function DeskView({
   sponsors: MediaItem[];
   board: Board;
   bids: BidItem[];
+  auctions: AuctionSummary[];
+  groups: AuctionGroup[];
+  people: CspPerson[];
+  theme: Theme | null;
+  tournaments: TournamentSummary[];
+  managedId: string;
 }) {
   const current = tabs.some(([id]) => id === tab) ? tab : "season";
+  const managed = tournaments.find((item) => item.id === managedId);
+  const live = tournaments.find((item) => item.live);
   const placed = players.filter((player) => player.status === "sold").length;
 
   return (
@@ -78,7 +106,7 @@ export function DeskView({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs tracking-[0.22em] text-primary uppercase">Club desk</p>
-          <h1 className="mt-1 font-serif text-4xl">Run the series from here</h1>
+          <h1 className="mt-1 font-serif text-4xl">{managed?.name ?? "Run the series from here"}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {registered} on the list · {placed} placed · {matches.length} on the card. Changes show on the site as soon as you save.
           </p>
@@ -89,8 +117,52 @@ export function DeskView({
           </Button>
         </form>
       </div>
-      <Flash code={notice} />
-      <nav className="flex flex-wrap gap-4 border-b border-foreground/15" aria-label="Desk">
+      <section className="grid gap-3 border-2 border-foreground bg-card p-3 sm:grid-cols-[1fr_auto] sm:items-end" aria-label="Tournament you are managing">
+        <form action="/api/desk/tournament" method="post" className="flex flex-wrap items-end gap-2">
+          <input type="hidden" name="intent" value="manage" />
+          <input type="hidden" name="tab" value={current === "tournaments" ? "season" : current} />
+          <label className="grid gap-1 text-xs tracking-[0.14em] uppercase">
+            You are managing
+            <select name="tournament_id" defaultValue={managedId} className={`${selectClass} w-64 normal-case tracking-normal`}>
+              {tournaments.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                  {item.live ? " (live)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button type="submit" variant="outline" className="h-12 bg-card md:h-10">
+            Switch
+          </Button>
+        </form>
+        <p className="text-sm">
+          {managed?.live ? (
+            <span className="inline-flex items-center bg-[#c0392b] px-2.5 py-1 font-display text-xs tracking-[0.16em] text-white uppercase">Live on the website</span>
+          ) : (
+            <span>
+              The website is showing <strong>{live?.name ?? "another tournament"}</strong>.
+            </span>
+          )}
+        </p>
+        {!managed?.live ? (
+          <form action="/api/desk/tournament" method="post" className="flex flex-wrap items-center gap-3 border-t border-foreground/15 pt-3 sm:col-span-2">
+            <input type="hidden" name="intent" value="live" />
+            <input type="hidden" name="tournament_id" value={managedId} />
+            <p className="text-sm">Players, auction, matches and news you change here are not on the website until you make this tournament live.</p>
+            <Button type="submit" className="h-11">
+              Make this tournament live
+            </Button>
+          </form>
+        ) : null}
+      </section>
+      <KeepPlace />
+      {notice ? (
+        <StickyNotice>
+          <Flash code={notice} />
+        </StickyNotice>
+      ) : null}
+      <nav className="-mx-4 flex gap-1 overflow-x-auto border-b border-foreground/15 px-4 sm:mx-0 sm:px-0" aria-label="Desk">
         {tabs.map(([id, label]) => (
           <Link
             key={id}
@@ -98,19 +170,28 @@ export function DeskView({
             aria-current={current === id ? "page" : undefined}
             className={
               current === id
-                ? "border-b-2 border-primary pb-2 text-sm font-semibold"
-                : "border-b-2 border-transparent pb-2 text-sm text-muted-foreground"
+                ? "flex min-h-11 shrink-0 items-center border-b-2 border-primary px-3 text-sm font-semibold"
+                : "flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-sm text-muted-foreground"
             }
           >
             {label}
           </Link>
         ))}
       </nav>
+      {current === "tournaments" ? <TournamentsTab tournaments={tournaments} managedId={managedId} /> : null}
       {current === "season" ? <Season settings={settings} blocks={blocks} series={series} /> : null}
-      {current === "players" ? <PlayersTab players={players} series={series} basePrice={settings.basePrice} query={query} /> : null}
+      {current === "players" ? <PlayersTab players={players} groups={groups} series={series} basePrice={settings.basePrice} query={query} /> : null}
       {current === "auction" ? (
-        <AuctionTab board={board} pool={players.filter((player) => player.status === "registered")} series={series} basePrice={settings.basePrice} bids={bids} settings={settings} />
+        <>
+          <AutoRefresh seconds={5} idleSeconds={20} />
+          <KeepAwake />
+        </>
       ) : null}
+      {current === "auction" ? (
+        <AuctionTab board={board} pool={players.filter((player) => player.status === "registered")} series={series} basePrice={settings.basePrice} bids={bids} settings={settings} auctions={auctions} groups={groups} players={players} />
+      ) : null}
+      {current === "theme" && theme ? <ThemeTab theme={theme} series={series} tournamentName={managed?.name ?? "this tournament"} tournamentId={managedId} liveName={managed?.live ? null : (live?.name ?? "another tournament")} /> : null}
+      {current === "points" ? <PointsTab people={people} query={query.q} /> : null}
       {current === "matches" ? <Matches matches={matches} series={series} players={players} stats={stats} /> : null}
       {current === "news" ? <News news={news} /> : null}
       {current === "pages" ? <Pages pages={pages} /> : null}
@@ -150,7 +231,7 @@ function Season({ settings, blocks, series }: { settings: Settings; blocks: Bloc
         <h2 className="font-serif text-2xl">Auction</h2>
         <form action="/api/desk/settings" method="post" className="mt-4 grid gap-3">
           <input type="hidden" name="form" value="auction" />
-          <TextField id="base-price" label="Base price in rupees" name="base_price" defaultValue={String(settings.basePrice)} required inputMode="numeric" maxLength={6} />
+          <TextField id="base-price" label="Base price in CSP (Classic Strikers points)" name="base_price" defaultValue={String(settings.basePrice)} required inputMode="numeric" maxLength={6} />
           <p className="text-sm text-muted-foreground">Shown on the home, register and auction pages. A player cannot be placed below it.</p>
           <Button type="submit" className="h-10 w-fit">
             Save base price
@@ -163,7 +244,7 @@ function Season({ settings, blocks, series }: { settings: Settings; blocks: Bloc
           <input type="hidden" name="form" value="limits" />
           <TextField id="max-players" label="Most players on the list (then a waiting list)" name="max_players" defaultValue={String(settings.maxPlayers)} required inputMode="numeric" maxLength={4} />
           <TextField id="max-squad" label="Most players per group (0 = no limit)" name="max_squad" defaultValue={String(settings.maxSquad)} inputMode="numeric" maxLength={2} />
-          <TextField id="max-purse" label="Most a group can spend, in rupees (0 = no limit)" name="max_purse" defaultValue={String(settings.maxPurse)} inputMode="numeric" maxLength={8} />
+          <TextField id="max-purse" label="Most a group can spend, in CSP (0 = no limit)" name="max_purse" defaultValue={String(settings.maxPurse)} inputMode="numeric" maxLength={8} />
           <TextField id="deadline" label="Registration closes after (date, optional)" name="registration_deadline" type="date" defaultValue={settings.registrationDeadline} />
           <TextField id="auction-date" label="Auction starts (date and time, optional)" name="auction_date" type="datetime-local" defaultValue={settings.auctionDate} />
           <p className="self-end text-sm text-muted-foreground">
@@ -180,7 +261,7 @@ function Season({ settings, blocks, series }: { settings: Settings; blocks: Bloc
           <input type="hidden" name="form" value="identity" />
           <TextField id="club-name" label="Club name" name="club_name" defaultValue={settings.clubName} required maxLength={40} />
           <TextField id="tagline" label="Line under the name" name="tagline" defaultValue={settings.tagline} maxLength={140} />
-          <TextField id="season" label="Season name" name="season_name" defaultValue={settings.seasonName} maxLength={40} />
+          <TextField id="season" label="Tournament name" name="season_name" defaultValue={settings.seasonName} maxLength={60} />
           <TextField id="contact" label="Contact line" name="contact_line" defaultValue={settings.contactLine} maxLength={200} />
           <Button type="submit" className="h-10 w-fit">
             Save wording
@@ -262,7 +343,7 @@ function MatchForm({ series, match, players }: { series: Series; match?: MatchIt
   const [first, second] = series.sides;
   const winner = match?.status === "completed" ? (match.winnerTeamId == null ? "draw" : String(match.winnerTeamId)) : "";
   return (
-    <form action="/api/desk/match" method="post" className="grid gap-3 border border-foreground/10 bg-background p-4">
+    <form action="/api/desk/match" method="post" encType="multipart/form-data" className="grid gap-3 border border-foreground/10 bg-background p-4">
       <input type="hidden" name="intent" value={match ? "update" : "create"} />
       {match ? <input type="hidden" name="id" value={match.id} /> : null}
       <h3 className="font-serif text-xl">{match ? "Edit match" : "Add a match"}</h3>
@@ -302,6 +383,22 @@ function MatchForm({ series, match, players }: { series: Series; match?: MatchIt
             ))}
         </select>
       </label>
+      <div className="grid gap-2 text-sm">
+        <label className="grid gap-1.5">
+          Match logo (optional)
+          <ImagePick className={`${selectClass} max-w-full py-1.5`} />
+        </label>
+        {match?.logoId ? (
+          <div className="flex flex-wrap items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/api/media/${match.logoId}`} alt={`${match.label} logo`} className="size-16 border border-foreground/15 bg-muted object-contain p-1" />
+            <label className="flex min-h-10 items-center gap-2">
+              <input type="checkbox" name="remove_logo" className="size-5 accent-primary" /> Remove this logo
+            </label>
+          </div>
+        ) : null}
+        <p className="text-xs text-muted-foreground">Shown beside the match on the tournament page. Choosing a new picture replaces the old one.</p>
+      </div>
       <AreaField id={`${match?.id ?? "new"}-summary`} label="Note" name="summary" defaultValue={match?.summary ?? ""} rows={2} maxLength={1000} />
       <TextField id={`${match?.id ?? "new"}-sort`} label="Order on the card" name="sort" inputMode="numeric" defaultValue={String(match?.sort ?? matchesDefault(match))} maxLength={3} />
       <Button type="submit" className="h-10 w-fit">

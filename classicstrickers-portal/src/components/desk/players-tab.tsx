@@ -4,14 +4,15 @@ import { selectClass } from "@/components/field";
 import { PlayerFields } from "@/components/player-fields";
 import { PlayerPhoto } from "@/components/player-photo";
 import { Stats } from "@/components/player-card";
+import { Linkified } from "@/components/linkified";
 import { SelectAll } from "@/components/desk/select-all";
 import { Button } from "@/components/ui/button";
-import { ROLES, rs } from "@/lib/content";
-import type { AdminPlayer, Series } from "@/lib/data";
+import { ROLES, csp } from "@/lib/content";
+import type { AdminPlayer, AuctionGroup, Series } from "@/lib/data";
 
 export const PAGE_SIZE = 20;
 
-export type PlayerQuery = { q: string; role: string; status: string; group: string; page: number };
+export type PlayerQuery = { q: string; role: string; status: string; group: string; pool: string; page: number };
 
 export function readQuery(params: Record<string, string | string[] | undefined>): PlayerQuery {
   const one = (key: string) => (typeof params[key] === "string" ? (params[key] as string).trim() : "");
@@ -20,6 +21,7 @@ export function readQuery(params: Record<string, string | string[] | undefined>)
     role: one("role"),
     status: one("status"),
     group: one("group"),
+    pool: one("pool"),
     page: Math.max(1, Number(one("page")) || 1),
   };
 }
@@ -31,23 +33,27 @@ function matches(player: AdminPlayer, query: PlayerQuery): boolean {
   if (query.status && player.status !== query.status) return false;
   if (query.group === "none" && player.teamId != null) return false;
   if ((query.group === "1" || query.group === "2") && player.teamId !== Number(query.group)) return false;
+  if (query.pool === "none" && player.groupId != null) return false;
+  if (query.pool && query.pool !== "none" && player.groupId !== query.pool) return false;
   return true;
 }
 
 function pageHref(query: PlayerQuery, page: number): string {
   const params = new URLSearchParams({ tab: "players" });
-  for (const key of ["q", "role", "status", "group"] as const) if (query[key]) params.set(key, query[key]);
+  for (const key of ["q", "role", "status", "group", "pool"] as const) if (query[key]) params.set(key, query[key]);
   if (page > 1) params.set("page", String(page));
   return `/desk?${params.toString()}`;
 }
 
 export function PlayersTab({
   players,
+  groups,
   series,
   basePrice,
   query,
 }: {
   players: AdminPlayer[];
+  groups: AuctionGroup[];
   series: Series;
   basePrice: number;
   query: PlayerQuery;
@@ -59,7 +65,7 @@ export function PlayersTab({
 
   return (
     <div className="grid gap-4">
-      <form method="get" action="/desk" className="grid gap-3 border border-foreground/15 bg-card p-4 md:grid-cols-[2fr_1fr_1fr_1fr_auto] md:items-end">
+      <form method="get" action="/desk" className="grid gap-3 border border-foreground/15 bg-card p-4 md:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] md:items-end">
         <input type="hidden" name="tab" value="players" />
         <label className="grid gap-1 text-xs">
           Search name, phone, email or area
@@ -85,15 +91,27 @@ export function PlayersTab({
           </select>
         </label>
         <label className="grid gap-1 text-xs">
-          Group
+          Auction group
+          <select name="pool" defaultValue={query.pool} className={selectClass}>
+            <option value="">Any auction group</option>
+            {groups.map((group) => (
+              <option key={group.id} value={group.id}>
+                {group.name}
+              </option>
+            ))}
+            <option value="none">No auction group</option>
+          </select>
+        </label>
+        <label className="grid gap-1 text-xs">
+          Team
           <select name="group" defaultValue={query.group} className={selectClass}>
-            <option value="">Any group</option>
+            <option value="">Any team</option>
             {series.sides.map((side) => (
               <option key={side.id} value={side.id}>
                 {side.name}
               </option>
             ))}
-            <option value="none">No group yet</option>
+            <option value="none">No team yet</option>
           </select>
         </label>
         <Button type="submit" className="h-10 gap-2">
@@ -120,9 +138,21 @@ export function PlayersTab({
             <option value="promote">Take off the waiting list</option>
             <option value="withdraw">Withdraw</option>
             <option value="restore">Restore withdrawn</option>
+            <option value="move_group">Move to the auction group chosen here</option>
           </select>
         </label>
-        <Button type="submit" className="h-10">
+        <label className="grid gap-1 text-xs">
+          Auction group (for the move)
+          <select name="group_id" defaultValue="" className={`${selectClass} w-48`}>
+            <option value="">No auction group</option>
+            {groups.map((group) => (
+              <option key={group.id} value={group.id}>
+                {group.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button type="submit" className="h-12 md:h-10">
           Apply
         </Button>
         <SelectAll form="bulk" />
@@ -161,20 +191,51 @@ export function PlayersTab({
             {player.createdOn ? ` · ${player.createdOn}` : ""}
             {player.rulesAccepted ? " · rules accepted" : ""}
           </p>
-          {player.notes ? <p className="mt-2 text-sm">{player.notes}</p> : null}
+          {player.stats.profile ? (
+            <p className="mt-2 text-sm">
+              CricHeroes:{" "}
+              <a href={player.stats.profile} target="_blank" rel="noopener noreferrer nofollow" className="break-all underline underline-offset-4">
+                {player.stats.profile}
+              </a>
+            </p>
+          ) : null}
+          {player.notes ? (
+            <p className="mt-2 text-sm">
+              <Linkified text={player.notes} />
+            </p>
+          ) : null}
           {player.teamId ? (
             <p className="mt-2 text-sm">
               On {series.sides.find((side) => side.id === player.teamId)?.name ?? "a group"}
-              {player.auctionPrice != null ? ` · ${rs(player.auctionPrice)}` : ""}
+              {player.auctionPrice != null ? ` · ${csp(player.auctionPrice)}` : ""}
             </p>
           ) : null}
+          <form action="/api/desk/group" method="post" className="mt-3 flex flex-wrap items-end gap-2">
+            <input type="hidden" name="intent" value="assign" />
+            <input type="hidden" name="tab" value="players" />
+            <input type="hidden" name="id" value={player.id} />
+            <label className="grid gap-1 text-xs">
+              Auction group
+              <select name="group_id" defaultValue={player.groupId ?? ""} className={`${selectClass} w-44`}>
+                <option value="">No auction group</option>
+                {groups.map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button type="submit" variant="outline" className="h-12 bg-card md:h-10">
+              Save group
+            </Button>
+          </form>
           <div className="mt-3 flex flex-wrap items-end gap-2">
             {player.status !== "withdrawn" ? (
               <form action="/api/desk/player" method="post" className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="id" value={player.id} />
                 <input type="hidden" name="intent" value="sell" />
                 <label className="grid gap-1 text-xs">
-                  Group
+                  Team
                   <select name="team_id" defaultValue={String(player.teamId ?? series.sides[0].id)} className={`${selectClass} w-36`}>
                     {series.sides.map((side) => (
                       <option key={side.id} value={side.id}>
@@ -184,10 +245,10 @@ export function PlayersTab({
                   </select>
                 </label>
                 <label className="grid gap-1 text-xs">
-                  Price (Rs.)
+                  Price (CSP)
                   <input name="price" inputMode="numeric" defaultValue={player.auctionPrice ?? basePrice} className={`${selectClass} w-28`} />
                 </label>
-                <Button type="submit" className="h-10">
+                <Button type="submit" className="h-12 md:h-10">
                   Place
                 </Button>
               </form>
@@ -196,14 +257,28 @@ export function PlayersTab({
             {player.status !== "withdrawn" ? <Mini intent="withdraw" id={player.id} label="Withdraw" /> : null}
             {player.status === "withdrawn" ? <Mini intent="restore" id={player.id} label="Restore" /> : null}
             {player.status === "waitlist" ? <Mini intent="promote" id={player.id} label="Take off waiting list" /> : null}
-            <Mini intent={player.photoHidden ? "show_photo" : "hide_photo"} id={player.id} label={player.photoHidden ? "Show photo" : "Hide photo"} />
-            <Mini intent={player.isCaptain ? "uncaptain" : "captain"} id={player.id} label={player.isCaptain ? "Remove captain" : "Make captain"} />
-            <Mini intent={player.contactChecked ? "uncheck" : "check"} id={player.id} label={player.contactChecked ? "Clear contact check" : "Mark contact checked"} />
-            <Mini intent="remove" id={player.id} label="Delete" />
+            <details className="w-full border border-foreground/10 px-3 py-2">
+              <summary className="flex min-h-9 cursor-pointer items-center text-sm font-medium">More actions</summary>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Mini intent={player.photoHidden ? "show_photo" : "hide_photo"} id={player.id} label={player.photoHidden ? "Show photo" : "Hide photo"} />
+                <Mini intent={player.isCaptain ? "uncaptain" : "captain"} id={player.id} label={player.isCaptain ? "Remove captain" : "Make captain"} />
+                <Mini intent={player.contactChecked ? "uncheck" : "check"} id={player.id} label={player.contactChecked ? "Clear contact check" : "Mark contact checked"} />
+                <details className="w-full border border-destructive/30 px-3 py-2">
+                  <summary className="flex min-h-9 cursor-pointer items-center text-sm text-destructive">Delete this player…</summary>
+                  <p className="mt-2 text-sm">This removes {player.fullName} and their photo for good. It cannot be undone.</p>
+                  <div className="mt-2">
+                    <Mini intent="remove" id={player.id} label="Yes, delete permanently" />
+                  </div>
+                </details>
+              </div>
+            </details>
           </div>
           {player.editToken ? (
             <p className="mt-3 text-xs text-muted-foreground">
-              Player&apos;s own edit link: <span className="font-mono break-all">/me/{player.editToken}</span>
+              Player&apos;s own edit link:{" "}
+              <Link href={`/me/${player.editToken}`} className="inline-block py-2 font-mono break-all underline underline-offset-4">
+                /me/{player.editToken}
+              </Link>
             </p>
           ) : null}
           <details className="mt-3 border border-foreground/10 px-3 py-2">
@@ -250,7 +325,7 @@ function Mini({ intent, id, label }: { intent: string; id: string; label: string
     <form action="/api/desk/player" method="post">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="intent" value={intent} />
-      <Button type="submit" variant="outline" className="h-10 bg-card">
+      <Button type="submit" variant="outline" className="h-11 bg-card md:h-10">
         {label}
       </Button>
     </form>

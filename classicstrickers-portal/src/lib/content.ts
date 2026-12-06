@@ -41,8 +41,8 @@ export const BLOCK_LABELS: Record<(typeof BLOCK_SLOTS)[number], string> = {
   footer: "Footer note",
 };
 
-export function rs(amount: number): string {
-  return `Rs. ${amount.toLocaleString("en-IN")}`;
+export function csp(amount: number): string {
+  return `${amount.toLocaleString("en-IN")} CSP`;
 }
 
 export function whole(raw: string, min: number, max: number): number | null | undefined {
@@ -59,6 +59,20 @@ export function decimal(raw: string, min: number, max: number): number | null | 
   return value >= min && value <= max ? value : undefined;
 }
 
+export function purseLeft(spent: number, maxPurse: number): number | null {
+  return maxPurse > 0 ? Math.max(0, maxPurse - spent) : null;
+}
+
+export function purseLow(spent: number, maxPurse: number): boolean {
+  return maxPurse > 0 && (maxPurse - spent) / maxPurse <= 0.1;
+}
+
+export function normalizeProfileUrl(raw: string): string {
+  const value = raw.trim();
+  if (value === "" || /^[a-z][a-z0-9+.-]*:/i.test(value)) return value;
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(value) ? `https://${value}` : value;
+}
+
 export function validProfileUrl(raw: string): boolean {
   if (raw === "") return true;
   if (raw.length > 200) return false;
@@ -67,7 +81,7 @@ export function validProfileUrl(raw: string): boolean {
     const host = url.hostname.toLowerCase();
     return (
       url.protocol === "https:" &&
-      (host === "cricheroes.com" || host.endsWith(".cricheroes.com") || host === "cricheroes.in" || host.endsWith(".cricheroes.in"))
+      ["cricheroes.com", "cricheroes.in", "chshare.link"].some((domain) => host === domain || host.endsWith(`.${domain}`))
     );
   } catch {
     return false;

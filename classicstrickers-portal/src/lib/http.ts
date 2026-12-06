@@ -21,9 +21,10 @@ export function originOk(request: Request): boolean {
 }
 
 export function redirectTo(request: Request, path: string) {
-  const response = NextResponse.redirect(new URL(path, request.url), 303);
-  response.headers.set("cache-control", "no-store");
-  return response;
+  if (request.headers.get("x-requested-with") === "fetch") {
+    return NextResponse.json({ location: path }, { headers: { "cache-control": "no-store" } });
+  }
+  return new NextResponse(null, { status: 303, headers: { location: path, "cache-control": "no-store" } });
 }
 
 export function forbidden() {

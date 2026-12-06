@@ -2,12 +2,13 @@ import Image from "next/image";
 import { ClipboardList, Gavel, ScrollText, ShieldCheck, Trophy, UserRound, Users } from "lucide-react";
 import { Suspense } from "react";
 import { ClubLink, Frame, Opening, SectionTitle } from "@/components/frame";
-import { Logo } from "@/components/logo";
+import { ThemedLogo } from "@/components/themed-logo";
 import { Prose } from "@/components/prose";
 import { Scoreboard } from "@/components/scoreboard";
-import { rs } from "@/lib/content";
+import { csp } from "@/lib/content";
 import { PlayerTile } from "@/components/player-card";
-import { block, countdownFor, getBlocks, getMatches, getNews, getRegistrationCount, getRoster, getSeries, getSettings } from "@/lib/data";
+import { AuctionSpotlight } from "@/components/auction-spotlight";
+import { block, countdownFor, getAuctionMarks, getBlocks, getBoard, getMatches, getNews, getRegistrationCount, getRoster, getSeries, getSettings, getTheme } from "@/lib/data";
 import { Countdown } from "@/components/countdown";
 
 const stepIcons = [ClipboardList, Gavel, Trophy];
@@ -21,7 +22,8 @@ export default function HomePage() {
 }
 
 async function HomeBody() {
-  const [settings, blocks, series, news, registered, roster, matches] = await Promise.all([
+  const [settings, blocks, series, news, registered, roster, matches, marks, board, theme] = await Promise.all([
+
     getSettings(),
     getBlocks(),
     getSeries(),
@@ -29,6 +31,9 @@ async function HomeBody() {
     getRegistrationCount(),
     getRoster(),
     getMatches(),
+    getAuctionMarks(),
+    getBoard(),
+    getTheme(),
   ]);
   const countdown = countdownFor(settings);
   const placedByGroup = Object.fromEntries(
@@ -37,7 +42,8 @@ async function HomeBody() {
       return [side.id, { count: players.length, spent: players.reduce((sum, player) => sum + (player.auctionPrice ?? 0), 0) }];
     }),
   );
-  const squad = [...roster].sort((a, b) => Number(b.photoV != null) - Number(a.photoV != null)).slice(0, 8);
+  const spotlighted = (player: { id: string }) => Number(player.id === marks.topId || player.id === marks.liveId);
+  const squad = [...roster].sort((a, b) => spotlighted(b) - spotlighted(a) || Number(b.photoV != null) - Number(a.photoV != null)).slice(0, 8);
   const about = block(blocks, "about", "The club", "");
   const steps = block(blocks, "steps", "How it works", "");
   const kit = block(blocks, "kit", "One club, one jersey", "");
@@ -50,17 +56,26 @@ async function HomeBody() {
   return (
     <>
       <section className="hero-surface overflow-hidden">
+        {theme.heroImageId ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={`/api/media/${theme.heroImageId}`}
+            alt=""
+            className="pointer-events-none absolute inset-y-0 right-0 -z-10 h-full w-full object-cover object-center opacity-55 [mask-image:linear-gradient(to_left,black_20%,transparent_85%)] md:w-3/5"
+          />
+        ) : (
         <Image
-          src="/brand/jersey-front.jpg"
-          alt=""
-          width={900}
-          height={1117}
-          priority
-          className="pointer-events-none absolute inset-y-0 right-0 -z-10 h-full w-full object-cover object-top opacity-25 [mask-image:linear-gradient(to_left,black_10%,transparent_70%)] md:w-3/5"
-        />
+            src="/brand/jersey-front.jpg"
+            alt=""
+            width={900}
+            height={1117}
+            priority
+            className="pointer-events-none absolute inset-y-0 right-0 -z-10 h-full w-full object-cover object-top opacity-25 [mask-image:linear-gradient(to_left,black_10%,transparent_70%)] md:w-3/5"
+          />
+        )}
         <Frame className="grid items-center gap-10 py-12 md:grid-cols-[1.25fr_1fr] md:py-20">
           <div>
-            <p className="text-xs tracking-[0.3em] text-[#e9b8c1] uppercase">{settings.seasonName}</p>
+            <p className="text-xs tracking-[0.3em] text-(--hero-accent) uppercase">{settings.seasonName}</p>
             <h1 className="mt-3 font-display text-5xl leading-[0.95] tracking-[0.06em] uppercase sm:text-7xl">
               {settings.clubName}
             </h1>
@@ -86,15 +101,15 @@ async function HomeBody() {
             ) : null}
             <dl className="mt-10 grid max-w-xl grid-cols-3 gap-4 border-t border-[#f7f1e6]/20 pt-6">
               <div>
-                <dt className="text-[0.65rem] tracking-[0.18em] text-[#e9b8c1] uppercase">Auction base price</dt>
-                <dd className="mt-1 font-display text-4xl sm:text-5xl">{rs(settings.basePrice)}</dd>
+                <dt className="text-xs tracking-[0.18em] text-(--hero-accent) uppercase">Auction base price</dt>
+                <dd className="mt-1 font-display text-4xl sm:text-5xl">{csp(settings.basePrice)}</dd>
               </div>
               <div>
-                <dt className="text-[0.65rem] tracking-[0.18em] text-[#e9b8c1] uppercase">Groups</dt>
+                <dt className="text-xs tracking-[0.18em] text-(--hero-accent) uppercase">Groups</dt>
                 <dd className="mt-1 font-display text-4xl sm:text-5xl">2</dd>
               </div>
               <div>
-                <dt className="text-[0.65rem] tracking-[0.18em] text-[#e9b8c1] uppercase">{registered > 0 ? "Registered" : "Registration"}</dt>
+                <dt className="text-xs tracking-[0.18em] text-(--hero-accent) uppercase">{registered > 0 ? "Registered" : "Registration"}</dt>
                 <dd className="mt-1 font-display text-4xl tabular-nums sm:text-5xl">
                   {registered > 0 ? registered : settings.registrationOpen ? "Open" : "Closed"}
                 </dd>
@@ -102,7 +117,7 @@ async function HomeBody() {
             </dl>
           </div>
           <div className="flex justify-center md:justify-end">
-            <Logo tone="light" priority className="h-72 w-auto drop-shadow-[0_12px_40px_rgba(0,0,0,0.45)] sm:h-96" />
+            <ThemedLogo tone="light" priority className="h-72 w-auto drop-shadow-[0_12px_40px_rgba(0,0,0,0.45)] sm:h-96" />
           </div>
         </Frame>
       </section>
@@ -134,13 +149,15 @@ async function HomeBody() {
             <div className="mt-6 flex items-center gap-3 border-l-4 border-primary bg-card px-4 py-3">
               <Users className="size-6 shrink-0 text-primary" aria-hidden="true" />
               <p className="font-serif text-lg">
-                Every player&apos;s auction starts at <strong>{rs(settings.basePrice)}</strong>.
+                Every player&apos;s auction starts at <strong>{csp(settings.basePrice)}</strong>.
               </p>
             </div>
           </div>
           <Scoreboard series={series} season={settings.seasonName} matches={matches} placed={placedByGroup} />
         </section>
       </Frame>
+
+      {settings.rosterPublic ? <AuctionSpotlight roster={roster} marks={marks} auctionName={board.auction?.name ?? ""} /> : null}
 
       <section className="mt-20">
         <Frame>
@@ -157,6 +174,7 @@ async function HomeBody() {
                   key={player.id}
                   player={player}
                   showStats={false}
+                  marks={marks}
                   group={player.status === "sold" ? series.sides.find((side) => side.id === player.teamId)?.name : undefined}
                 />
               ))}
@@ -195,11 +213,11 @@ async function HomeBody() {
       <section className="mt-20 bg-[#1c1412] text-[#f7f1e6]">
         <Frame className="grid items-center gap-10 py-14 lg:grid-cols-[1fr_1.4fr]">
           <div>
-            <p className="text-xs tracking-[0.26em] text-[#e9b8c1] uppercase">The club jersey</p>
+            <p className="text-xs tracking-[0.26em] text-(--hero-accent) uppercase">The club jersey</p>
             <h2 className="mt-2 font-serif text-4xl">{kit.title}</h2>
             <p className="mt-4 font-serif text-xl leading-relaxed text-[#f7f1e6]/85">{kit.body}</p>
             <p className="mt-5 flex items-center gap-2 text-sm text-[#f7f1e6]/70">
-              <ShieldCheck className="size-5 text-[#e9b8c1]" aria-hidden="true" />
+              <ShieldCheck className="size-5 text-(--hero-accent)" aria-hidden="true" />
               Group A and Group B wear the same jersey.
             </p>
           </div>
@@ -265,7 +283,7 @@ async function HomeBody() {
           </h2>
           <p className="mx-auto mt-3 max-w-xl font-serif text-xl text-[#f7f1e6]/85">
             {settings.registrationOpen
-              ? `Fill in the player form once. The auction starts every player at ${rs(settings.basePrice)}.`
+              ? `Fill in the player form once. The auction starts every player at ${csp(settings.basePrice)}.`
               : "Follow the auction and the tournament from this site."}
           </p>
           <div className="mt-6 flex justify-center">

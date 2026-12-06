@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Frame } from "@/components/frame";
-import { Logo } from "@/components/logo";
+import { ThemedLogo } from "@/components/themed-logo";
 import { block, getBlocks, getMedia, getSettings } from "@/lib/data";
 
 export async function SiteFooter() {
@@ -34,22 +34,22 @@ export async function SiteFooter() {
       ) : null}
       <div className="hero-surface">
       <Frame className="grid gap-8 py-10 md:grid-cols-[auto_1fr_auto] md:items-center">
-        <Logo tone="light" className="h-28 w-auto" />
+        <ThemedLogo tone="light" className="h-28 w-auto" />
         <div>
           <p className="font-display text-xl tracking-[0.16em] uppercase">{settings.clubName}</p>
           <p className="mt-2 max-w-xl font-serif text-lg leading-relaxed text-[#f7f1e6]/85">{note.body}</p>
           <p className="mt-3 text-sm text-[#f7f1e6]/70">{settings.contactLine}</p>
-          <nav className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm" aria-label="Footer">
-            <Link href="/register" className="underline decoration-[#f7f1e6]/30 underline-offset-4">Register</Link>
-            <Link href="/players" className="underline decoration-[#f7f1e6]/30 underline-offset-4">Registered players</Link>
-            <Link href="/rules" className="underline decoration-[#f7f1e6]/30 underline-offset-4">Rules and code of conduct</Link>
-            <Link href="/squads" className="underline decoration-[#f7f1e6]/30 underline-offset-4">Group squads</Link>
-            <Link href="/auction" className="underline decoration-[#f7f1e6]/30 underline-offset-4">Auction</Link>
-            <Link href="/leaderboard" className="underline decoration-[#f7f1e6]/30 underline-offset-4">Leaderboard</Link>
-            <Link href="/gallery" className="underline decoration-[#f7f1e6]/30 underline-offset-4">Gallery</Link>
+          <nav className="mt-4 flex flex-wrap gap-x-5 text-sm" aria-label="Footer">
+            <Link href="/register" className="inline-flex min-h-11 items-center underline decoration-[#f7f1e6]/30 underline-offset-4">Register</Link>
+            <Link href="/players" className="inline-flex min-h-11 items-center underline decoration-[#f7f1e6]/30 underline-offset-4">Registered players</Link>
+            <Link href="/rules" className="inline-flex min-h-11 items-center underline decoration-[#f7f1e6]/30 underline-offset-4">Rules and code of conduct</Link>
+            <Link href="/squads" className="inline-flex min-h-11 items-center underline decoration-[#f7f1e6]/30 underline-offset-4">Group squads</Link>
+            <Link href="/auction" className="inline-flex min-h-11 items-center underline decoration-[#f7f1e6]/30 underline-offset-4">Auction</Link>
+            <Link href="/leaderboard" className="inline-flex min-h-11 items-center underline decoration-[#f7f1e6]/30 underline-offset-4">Leaderboard</Link>
+            <Link href="/gallery" className="inline-flex min-h-11 items-center underline decoration-[#f7f1e6]/30 underline-offset-4">Gallery</Link>
           </nav>
         </div>
-        <Link href="/desk" className="text-sm tracking-wide text-[#f7f1e6]/70 underline decoration-[#f7f1e6]/30 underline-offset-4">
+        <Link href="/desk" className="inline-flex min-h-11 items-center text-sm tracking-wide text-[#f7f1e6]/70 underline decoration-[#f7f1e6]/30 underline-offset-4">
           Club desk
         </Link>
       </Frame>

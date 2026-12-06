@@ -5,9 +5,8 @@ const FAKE_NAMES = new Set([
 
 export function genuineName(input: string): boolean {
   const parts = input.trim().split(/\s+/);
-  if (parts.length < 2) return false;
   const letters = input.replace(/[^\p{L}]/gu, "");
-  if (letters.length < 4) return false;
+  if (letters.length < 3) return false;
   if (/(.)\1{3,}/iu.test(input)) return false;
   return !parts.some((part) => FAKE_NAMES.has(part.toLowerCase().replace(/[^a-z]/g, "")));
 }

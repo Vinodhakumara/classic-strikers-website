@@ -33,11 +33,19 @@ export async function storePhoto(registrationId: string, data: Buffer): Promise<
 
 export async function processMedia(
   file: File,
-  kind: "gallery" | "sponsor",
+  kind: "gallery" | "sponsor" | "logo" | "hero" | "team",
 ): Promise<{ data: Buffer; mime: string } | null> {
   if (file.size > MAX_UPLOAD) return null;
   try {
     const input = sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 80_000_000 }).rotate();
+    if (kind === "team") {
+      const data = await input.resize(400, 400, { fit: "inside", withoutEnlargement: true }).png({ compressionLevel: 9 }).toBuffer();
+      return { data, mime: "image/png" };
+    }
+    if (kind === "logo") {
+      const data = await input.resize(800, 1000, { fit: "inside", withoutEnlargement: true }).png({ compressionLevel: 9 }).toBuffer();
+      return { data, mime: "image/png" };
+    }
     if (kind === "sponsor") {
       const data = await input.resize(360, 160, { fit: "inside", withoutEnlargement: true }).png({ compressionLevel: 9 }).toBuffer();
       return { data, mime: "image/png" };

@@ -1,13 +1,25 @@
 "use client";
 
 import { Check, Copy, Share2 } from "lucide-react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 const button =
   "inline-flex h-10 items-center gap-2 border border-foreground/25 bg-card px-4 text-sm font-medium hover:bg-muted";
 
 function absolute(path: string): string {
   return new URL(path, window.location.origin).toString();
+}
+
+const noopSubscribe = () => () => {};
+
+export function FullLink({ path }: { path: string }) {
+  const origin = useSyncExternalStore(noopSubscribe, () => window.location.origin, () => "");
+  const href = `${origin}${path}`;
+  return (
+    <a href={href} className="underline underline-offset-4">
+      {href}
+    </a>
+  );
 }
 
 export function CopyLink({ path, label = "Copy link" }: { path: string; label?: string }) {

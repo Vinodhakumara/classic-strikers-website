@@ -1,4 +1,4 @@
-import { CheckCircle2, Gavel, IndianRupee, Shirt } from "lucide-react";
+import { CheckCircle2, Gavel, Coins, Shirt } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Flash } from "@/components/flash";
@@ -7,8 +7,8 @@ import { PlayerSections, Section } from "@/components/player-fields";
 import { Stepper } from "@/components/stepper";
 import { Prose } from "@/components/prose";
 import { RuleList } from "@/components/rules";
-import { Button } from "@/components/ui/button";
-import { rs } from "@/lib/content";
+import { RegisterForm, SubmitRow } from "@/components/register-form";
+import { csp } from "@/lib/content";
 import { block, getBlocks, getSettings } from "@/lib/data";
 
 export const metadata = { title: "Register" };
@@ -41,9 +41,9 @@ async function RegisterBody({ searchParams }: { searchParams: Params }) {
         <aside className="grid min-w-0 content-start gap-5 lg:sticky lg:top-6 lg:self-start">
           <div className="border border-foreground/15 bg-card p-5">
             <p className="flex items-center gap-2 text-xs tracking-[0.2em] text-primary uppercase">
-              <IndianRupee className="size-4" aria-hidden="true" /> Auction base price
+              <Coins className="size-4" aria-hidden="true" /> Auction base price (CSP)
             </p>
-            <p className="mt-2 font-display text-5xl">{rs(settings.basePrice)}</p>
+            <p className="mt-2 font-display text-5xl">{csp(settings.basePrice)}</p>
             <p className="mt-2 text-sm text-muted-foreground">Bidding for every player starts here.</p>
           </div>
           <Prose text={note.body} className="space-y-4 font-serif text-lg leading-relaxed" />
@@ -82,15 +82,8 @@ async function RegisterBody({ searchParams }: { searchParams: Params }) {
               <Flash code={notice} />
             )}
             {settings.registrationOpen ? (
-              <form action="/api/register" method="post" encType="multipart/form-data" className="grid min-w-0 grid-cols-1 gap-8">
-                <Stepper
-                  labels={["Details", "Profile", "Stats", "Rules"]}
-                  submit={
-                    <Button type="submit" className="h-12 px-8 text-base">
-                      Submit my registration
-                    </Button>
-                  }
-                >
+              <RegisterForm action="/api/register" className="grid min-w-0 grid-cols-1 gap-8">
+                <Stepper labels={["Details", "Profile", "Stats", "Rules"]} submit={<SubmitRow />}>
                   {PlayerSections({ prefix: "reg" })}
                   <Section step="4" title="Rules and code of conduct" hint="Read both, then accept them to register.">
                     <div className="max-h-80 overflow-y-auto border border-foreground/15 bg-background p-4">
@@ -110,25 +103,19 @@ async function RegisterBody({ searchParams }: { searchParams: Params }) {
                       </Link>
                       .
                     </p>
-                    <label className="flex items-start gap-3 text-sm">
-                      <input type="checkbox" name="accept_rules" required className="mt-1 size-4 accent-primary" />
+                    <label className="flex min-h-11 items-start gap-3 text-base leading-snug sm:text-sm">
+                      <input type="checkbox" name="accept_rules" required className="mt-0.5 size-5 shrink-0 accent-primary" />
                       <span>I have read the match rules and the code of conduct, and I accept them. The details above are true.</span>
                     </label>
-                    <label className="flex items-start gap-3 text-sm">
-                      <input type="checkbox" name="accept_photo" required className="mt-1 size-4 accent-primary" />
+                    <label className="flex min-h-11 items-start gap-3 text-base leading-snug sm:text-sm">
+                      <input type="checkbox" name="accept_photo" required className="mt-0.5 size-5 shrink-0 accent-primary" />
                       <span>
                         I agree that my photo, name and playing profile are shown on the club website and on the auction screen. If I am under 18, a parent or guardian agrees for me. My phone number and email stay private.
                       </span>
                     </label>
                   </Section>
                 </Stepper>
-                <div className="absolute -left-[9999px] h-0 overflow-hidden" aria-hidden="true">
-                  <label>
-                    Leave this empty
-                    <input name="hp_field" tabIndex={-1} autoComplete="off" />
-                  </label>
-                </div>
-              </form>
+              </RegisterForm>
             ) : (
               <p className="font-serif text-xl">Registration is closed. The list is with the desk.</p>
             )}

@@ -2,9 +2,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Frame } from "@/components/frame";
 import { Logo } from "@/components/logo";
+import { ThemedLogo } from "@/components/themed-logo";
 import { NavLinks, NavStatic, type NavGroup, type NavItem } from "@/components/nav-links";
 import { getNavPages, getSettings, type Settings } from "@/lib/data";
-import { rs } from "@/lib/content";
+import { csp } from "@/lib/content";
 
 function flatItems(pages: { slug: string; title: string }[]): NavItem[] {
   return [
@@ -50,7 +51,7 @@ function groupsFor(pages: { slug: string; title: string }[]): NavGroup[] {
 }
 
 function gateLabel(settings: Settings): string {
-  if (settings.registrationOpen) return `Registration open · Base price ${rs(settings.basePrice)}`;
+  if (settings.registrationOpen) return `Registration open · Base price ${csp(settings.basePrice)}`;
   if (settings.auctionOpen) return "Auction in progress";
   return "Tournament";
 }
@@ -61,7 +62,7 @@ export async function SiteHeader() {
   return (
     <header>
       <div className="bg-primary text-primary-foreground">
-        <Frame className="flex items-center justify-between gap-3 py-2 text-[0.7rem] tracking-[0.18em] uppercase">
+        <Frame className="flex items-center justify-between gap-3 py-2 text-xs tracking-[0.18em] uppercase">
           <span>{settings.seasonName}</span>
           <span className="text-right">{gateLabel(settings)}</span>
         </Frame>
@@ -69,7 +70,7 @@ export async function SiteHeader() {
       <div className="border-b border-foreground/15 bg-card/60">
         <Frame className="flex flex-wrap items-center justify-between gap-3 py-3">
           <Link href="/" className="flex items-center gap-3" aria-label={`${settings.clubName} home`}>
-            <Logo className="h-16 w-auto" priority />
+            <ThemedLogo className="h-12 w-auto sm:h-16" priority />
             <span className="font-display text-base leading-none tracking-[0.12em] uppercase sm:text-2xl sm:tracking-[0.14em]">
               {settings.clubName}
             </span>
@@ -88,7 +89,7 @@ export function HeaderFallback() {
   return (
     <header>
       <div className="bg-primary text-primary-foreground">
-        <Frame className="py-2 text-[0.7rem] tracking-[0.18em] uppercase">Classic Strikers</Frame>
+        <Frame className="py-2 text-xs tracking-[0.18em] uppercase">Classic Strikers</Frame>
       </div>
       <div className="border-b border-foreground/15 bg-card/60">
         <Frame className="flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between">

@@ -2,10 +2,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-const control = "h-10 bg-card";
+const control = "h-12 bg-card md:h-10";
 
 export const selectClass =
-  "h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+  "h-12 w-full rounded-lg border border-input bg-card px-2.5 text-base outline-none md:h-10 md:text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 export function TextField({
   label,
@@ -27,7 +27,7 @@ export function TextField({
   defaultValue?: string;
   placeholder?: string;
   autoComplete?: string;
-  inputMode?: "text" | "tel" | "email" | "numeric" | "decimal";
+  inputMode?: "text" | "tel" | "email" | "numeric" | "decimal" | "url";
   maxLength?: number;
 }) {
   const fieldId = id ?? name;
